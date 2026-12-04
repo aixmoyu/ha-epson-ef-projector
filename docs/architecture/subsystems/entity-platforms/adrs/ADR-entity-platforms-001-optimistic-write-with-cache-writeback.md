@@ -3,7 +3,7 @@ project: "ha-epson-ef-projector"
 type: adr
 id: ADR-entity-platforms-001
 description: "实体层采用『乐观写 + 回填 coordinator.data + 可选刷新』而非『写完等回读再上屏』或『纯事件驱动』。因为它对全部 33 个可写实体统一适用，把 UI 响应压到一帧内，并把与固件真值的收敛责任交给既有的慢诊断轮——代价是无读通路的 7 个实体退化为本地记忆，且缓存成为可写共享状态。"
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 status: accepted
 title: "以乐观写 + 缓存回填作为实体写路径的统一模式"
 date: 2026-11-07
@@ -14,6 +14,8 @@ code_refs:
   - custom_components/epson_ef/media_player.py
   - custom_components/epson_ef/coordinator.py
 ---
+
+> 2026-12-04 事实修正（AGENTS.md §3.1）：同步 0.0.5 自动对比度实体移除及相关计数/引用；证据：`custom_components/epson_ef/switch.py:28-50`、`custom_components/epson_ef/__init__.py:162-171`、`custom_components/epson_ef/api.py:617-626`。本次未重生成整体架构。
 
 # ADR-001: 以乐观写 + 缓存回填作为实体写路径的统一模式
 
@@ -69,15 +71,15 @@ accepted（自 v3 起贯穿 7 个平台；无写回退记录）
 1. 响应性：一帧内完成（`async_write_ha_state()`），满足 D1。
 2. 固件压力：写后不强制 GET，刷新请求交给协调器的既有节奏，满足 D2。
 3. 可收敛：慢轮 `merged.update(settings)`（`coordinator.py:116-119`）会用真值覆盖乐观值，满足 D3。
-4. 一致性：同一个模式复制到 33 个实体（`number.py:129-133`、`select.py:102-105`、`switch.py:109-111`、`number.py:216-220/297-301/392-396`），满足 D4。
-5. 无读通路：Option A 的"本地记忆"分支天然覆盖（`switch.py:120-185` 等），满足 D5。Option B/C/D 在这一条上全部失效或代价过高。
+4. 一致性：同一个模式复制到 33 个实体（`number.py:129-133`、`select.py:102-105`、`switch.py:106-108`、`number.py:216-220/297-301/392-396`），满足 D4。
+5. 无读通路：Option A 的"本地记忆"分支天然覆盖（`switch.py:117-182` 等），满足 D5。Option B/C/D 在这一条上全部失效或代价过高。
 
 ### 4.1 实施要点
 
 - **回填位置必须与读属性一致**：`settings` 类写 `data["settings"][suffix]`，`diag` 类写 `data["diag"][key]`，电源写 `data["state"]`，启动模式实体已删除，`data["standby_mode"]` 现仅由 media_player 只读消费。
 - **双写而非单写**：缓存与 `self._attr_*` 都要改（`number.py:129-131`）。只改一处会被另一处覆盖。
 - **失败零副作用**：先 `await` 写命令，成功后才回填；异常路径直接 `raise HomeAssistantError(...) from err`。
-- **有读通路才刷新**：6 个 `Ef50ConfigSwitch`（`switch.py:104-111`）当前遗漏了 `async_request_refresh()`，属已知偏离（见 risk R-EP-14）。
+- **有读通路才刷新**：6 个 `Ef50ConfigSwitch`（`switch.py:101-108`）当前遗漏了 `async_request_refresh()`，属已知偏离（见 risk R-EP-14）。
 - **无读通路走另一分支**：`RestoreEntity` + `assumed_state`（ADR-002 讨论），不回填缓存。
 - **回填的是设备接受值**：对焦回写实测终值而非目标值（`number.py:297-299`），因为闭环有 ±容差。
 

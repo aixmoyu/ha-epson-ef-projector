@@ -618,10 +618,10 @@ class EpsonApi:
         """Engine auto contrast on/off (params "1"/"0", size=1).
 
         Write path verified live (SET 0/1 both SUCCESS); the read side
-        (GET_AUTO_CONTRAST) answers FAIL on HB71 even with params, so the
-        entity keeps an optimistic state. NOTE: the menu's「动态对比度」is
-        the separate DYNAMIC_CONTRAST select; this is the engine-side
-        automatic contrast, which has no application-layer caller.
+        (GET_AUTO_CONTRAST) answers FAIL on HB71 even with params. A visible
+        effect has not been confirmed, so no entity exposes this command;
+        this method is kept for tools. NOTE: the menu's「动态对比度」is the
+        separate DYNAMIC_CONTRAST select.
         """
         await self.request("CONFIG_SET_AUTO_CONTRAST", params="1" if on else "0")
 

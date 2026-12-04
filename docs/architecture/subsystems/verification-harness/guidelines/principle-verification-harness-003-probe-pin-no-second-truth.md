@@ -3,7 +3,7 @@ project: "ha-epson-ef-projector"
 type: development-principle
 id: principle-verification-harness-003
 description: "真机结论必须按『探测脚本 → 载荷断言 → 缺陷回归用例』三步固化，且每条断言都要保留设备型号、日期、实测值。测试脚本不得自己复刻生产算法（否则会造出与生产分叉的第二份事实），必须 import 生产实现或用生产常量。"
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 principle_category: 工程
 principle_scope: module
 ---

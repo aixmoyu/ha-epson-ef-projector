@@ -8,7 +8,7 @@ id: principle-pjctl-transport-003-dangerous-variants-not-implemented
 
 description: "命令族里存在会关机、清用户配置或进入工厂态的参数变体时，传输层用『不实现』而非『运行时校验』来屏蔽：不提供能产生该参数的方法，并在 docstring 写明为什么。代价是 `request()` 公开后仍可绕过，因此这是有边界的约定而非强制机制。"
 
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 
 principle_scope: module
 

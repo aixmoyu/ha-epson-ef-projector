@@ -2,14 +2,16 @@
 project: "ha-epson-ef-projector"
 type: module-design
 description: state-coordinator 由「轮询编排」与「契约常量声明」两个子域组成：前者用快/慢双速把 2–35 条 HTTP 请求压进一个纯标量快照，并在读失败时结转旧值；后者用 4 张定宽元组表与 6 组值域常量，把固件契约从代码里剥离成可被多平台共同解包的数据。两者共同构成全集成唯一的状态上游。
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 ---
+
+> 2026-12-04 事实修正（AGENTS.md §3.1）：同步 0.0.5 自动对比度实体移除及相关计数/引用；证据：`custom_components/epson_ef/switch.py:28-50`、`custom_components/epson_ef/__init__.py:162-171`、`custom_components/epson_ef/api.py:617-626`。本次未重生成整体架构。
 
 # 模块设计：state-coordinator（状态协调域）
 
 ## 模块定位与核心职责
 
-- **一句话定义**：把设备侧「无推送、弱固件、命令时灵时不灵」的现实，翻译成一份每轮全量重建、可被 36 个实体直接读取的 JSON 安全字典；同时把「能写什么、值域多少」固化成声明式契约。
+- **一句话定义**：把设备侧「无推送、弱固件、命令时灵时不灵」的现实，翻译成一份每轮全量重建、可被 35 个实体直接读取的 JSON 安全字典；同时把「能写什么、值域多少」固化成声明式契约。
 - **核心业务/技术能力**：
   1. **快/慢双速节流**：每轮固定探电源态，每 12 轮才追加 33 条只读命令（`coordinator.py:38-59`）。
   2. **读失败结转**：任何 `None` 结果都不入快照，由末尾 carry-forward 用上一轮值补齐（`coordinator.py:134-153`）。
@@ -52,7 +54,7 @@ graph TD
         T1["EpsonApi.probe_state / get_raw / get_*<br/>api.py"]
     end
     subgraph 上游 Entity
-        E1["7 个平台 36 实体<br/>只读 coordinator.data"]
+        E1["7 个平台 35 实体<br/>只读 coordinator.data"]
     end
     F1 --> O1
     O1 --> O2 --> T1
@@ -78,8 +80,8 @@ graph TD
 |`light_extra`|`int \| None`|`coordinator.py:53`|同上|`sensor.py:74` 原样暴露|
 |`light_measured_at`|ISO `str`|`coordinator.py:56`|同上|`sensor.py:78-83` 兼容 str 与 datetime|
 |`diag`|`dict[str,str]`|`coordinator.py:60-88`, `:124-127`|每 12 轮|`sensor.py:103`、`number.py:352` 返回 `None`|
-|`settings`|`dict[str,str]`|`coordinator.py:91-119`|每 12 轮|`switch.py:91`、`select.py:94` 返回 `None`|
-|`product`|`str`|`coordinator.py:121-123`|每 12 轮 + 唤醒态|`switch.py:83` 回退到 `"Epson EF Projector"`|
+|`settings`|`dict[str,str]`|`coordinator.py:91-119`|每 12 轮|`switch.py:88`、`select.py:94` 返回 `None`|
+|`product`|`str`|`coordinator.py:121-123`|每 12 轮 + 唤醒态|`switch.py:80` 回退到 `"Epson EF Projector"`|
 |`standby_mode`|`str`|`coordinator.py:130-132`|每 12 轮（含待机）|`select.py:144-145` 返回 `None`|
 
 ### 实体关系 (ER)
@@ -122,8 +124,8 @@ erDiagram
 关系语义：
 
 - **契约表 → `settings` 键**：`coordinator.py:95`/`:100` 把第一列后缀直接当作 `settings` 的键写入。
-- **`settings` 键 → 实体**：`switch.py:78`、`select.py:75` 用 `f"{base_id}-setting-{suffix}"` 拼出 `unique_id`；`number.py` 的三个数值键（`light_output`/`refresh_timer`/`focus_position`）虽然不在两张表里，但用的是同一批键名。
-- **`settings` 键 → legacy 清理**：`__init__.py:146-156` 的 `legacy` 表用 `f"{base_id}-{suffix}"` 匹配待清理的孤儿实体。注意该表里的 `suffix` **已经包含 `setting-`/`button-` 前缀**（如 `"setting-refresh"`、`"button-engine_refresh"`、`"standby_mode"`），因此最终形态与 `unique_id` 一致。这说明前缀 `setting-` 是实体类各自硬编码的（`switch.py:78`、`select.py:75`），而非集中定义——清理表必须手工跟上。
+- **`settings` 键 → 实体**：`switch.py:75`、`select.py:75` 用 `f"{base_id}-setting-{suffix}"` 拼出 `unique_id`；`number.py` 的三个数值键（`light_output`/`refresh_timer`/`focus_position`）虽然不在两张表里，但用的是同一批键名。
+- **`settings` 键 → legacy 清理**：`__init__.py:146-156` 的 `legacy` 表用 `f"{base_id}-{suffix}"` 匹配待清理的孤儿实体。注意该表里的 `suffix` **已经包含 `setting-`/`button-` 前缀**（如 `"setting-refresh"`、`"button-engine_refresh"`、`"standby_mode"`），因此最终形态与 `unique_id` 一致。这说明前缀 `setting-` 是实体类各自硬编码的（`switch.py:75`、`select.py:75`），而非集中定义——清理表必须手工跟上。
 - **无外键约束**：以上全是命名约定，没有任何代码强制。改名不会报错，只会让关系静默断裂（R-SC-15）。
 
 ### 轮询状态机
@@ -232,7 +234,7 @@ _async_update_data()                                    缩进  证据
 
 |#|键|规则|证据|边界行为|
 |-|-|-|-|-|
-|1|`product`|本轮未产出且 `self.data` 非空 → 取旧值|`:135-136`|**无 None 守卫**：旧值为 `None` 时会显式写回 `None`（消费方 `switch.py:83` 用 `or` 兜底）|
+|1|`product`|本轮未产出且 `self.data` 非空 → 取旧值|`:135-136`|**无 None 守卫**：旧值为 `None` 时会显式写回 `None`（消费方 `switch.py:80` 用 `or` 兜底）|
 |2|`standby_mode`|同上|`:137-138`|**无 None 守卫**；但 `:131` 的 `is not None` 已挡住「读到 None 覆盖旧值」|
 |3|`light_hours` + `light_extra` + `light_measured_at`|三键**捆绑**结转：以 `light_hours` 缺失为唯一判据，一次写齐三个键|`:139-144`|保证「时间戳与读数同生同死」；注释 `:140-141` 明示目的是「关机时灯时仍可见，且时间戳说明它是什么时候量的」|
 |4|`diag`|本轮未产出 → `previous = self.data.get("diag")`，`is not None` 才结转|`:145-149`|**有 None 守卫**；引用复制而非深拷贝|
@@ -316,7 +318,7 @@ sequenceDiagram
 |模式|应用位置|解决的问题|关键文件|说明|
 |-|-|-|-|-|
 |Template Method|HA `DataUpdateCoordinator._async_update` 调用子类 `_async_update_data`|把调度/重试/`last_update_success` 交给框架，子类只写「取一次数据」|`coordinator.py:37-154`|不自己写 `async_track_time_interval`，换取统一的可用性语义|
-|Table-Driven / Metadata Mapping|4 张元组表 + 通用实体类|10 个表驱动设置实体不必各写一个类；新增设置只需加一行表项|`const.py:53-92`、`switch.py:56-117`、`select.py:48-113`|代价是表宽度成为跨文件契约（见 ADR-state-coordinator-001）|
+|Table-Driven / Metadata Mapping|4 张元组表 + 通用实体类|10 个表驱动设置实体不必各写一个类；新增设置只需加一行表项|`const.py:53-92`、`switch.py:53-114`、`select.py:48-113`|代价是表宽度成为跨文件契约（见 ADR-state-coordinator-001）|
 |Carry-Forward（缓存穿透兜底）|`:135-153`|弱固件下读失败极常见，置空会让传感器断档|`coordinator.py:134-153`|与「读失败写 None」正好相反的策略选择|
 |Two-Speed Lane（分级刷新）|`:59` + `const.py:199`|40 个只读命令 × 每 15s = 固件不可承受|`coordinator.py:59`|用 12:1 的降频换取请求量恒定|
 |Declarative Contract with Static Verification|`tests/test_const_contract.py` 用 AST 比对表宽度|表宽度漂移只在慢轮运行时炸，且炸成「全集成 unavailable」|`tests/test_const_contract.py:111-125`|把「运行时才暴露」的契约错误左移到 CI|
@@ -395,7 +397,7 @@ sequenceDiagram
 
 ### 2.5 存储与持久化设计
 
-**不适用**。本模块不持久化任何状态：`_poll_count` 与 `coordinator.data` 全在内存（`coordinator.py:35`, `:39`），进程重启即归零 → 首轮 `_poll_count == 1` 触发强制慢轮（`:59`）。持久化的需求由实体侧的 `RestoreEntity` 承担（如 `switch.py:121`、`select.py:112`、`number.py:67`）。
+**不适用**。本模块不持久化任何状态：`_poll_count` 与 `coordinator.data` 全在内存（`coordinator.py:35`, `:39`），进程重启即归零 → 首轮 `_poll_count == 1` 触发强制慢轮（`:59`）。持久化的需求由实体侧的 `RestoreEntity` 承担（如 `switch.py:118`、`select.py:112`、`number.py:67`）。
 
 ### 2.6 缓存策略
 
@@ -481,7 +483,7 @@ sequenceDiagram
 - **中文注释承载实测证据**：`const.py` 的注释不只是解释代码，而是**记录真机实测结论**（如 `const.py:108-118` 的对焦步长复测记录、`:144-151` 的氛围灯参数记录）。修改常量时必须同步更新注释里的证据，否则下一个人会以为旧结论仍成立。
 - **`⚠️` 前缀标记危险项**：`const.py:108`（对焦步长错误假设）、`:151`（`SET_REFRESH "1"` 会关机）、`api.py:484`。新增禁令时沿用该记号。
 - **值域常量成组命名**：`<FEATURE>_MIN/_MAX/_STEP`，三件套齐全（`LIGHT_OUTPUT_*`、`REFRESH_TIMER_*`、`AMBIENT_BRIGHTNESS_*`、`COLOR_GAIN_*` 有 MIN/MAX 但无 STEP，因为步进固定 1 处硬编码于 `number.py:320`）。
-- **表项以「唯一后缀」为第一列**：该后缀同时是 `settings` 字典的键（`coordinator.py:95`）、`unique_id` 的尾段（`switch.py:78`）、以及实体清理的匹配依据（`__init__.py:146-150`）。三者必须一致。
+- **表项以「唯一后缀」为第一列**：该后缀同时是 `settings` 字典的键（`coordinator.py:95`）、`unique_id` 的尾段（`switch.py:75`）、以及实体清理的匹配依据（`__init__.py:146-150`）。三者必须一致。
 - **`None` 永不入快照**：任何读结果先 `if raw is not None:` 再写（`:86`, `:94`, `:99`, `:103`, `:107`, `:111`, `:114`, `:122`, `:131` 九处守卫）。
 
 ### 设计哲学

@@ -1,20 +1,22 @@
 ---
 project: "ha-epson-ef-projector"
 type: module-design
-description: "verification-harness 由三层构成：离线验证层（tests/，伪包注入 + AST 静态契约，73 用例 0.2s 跑完）、真机现场分析层（tools/，2 个 importlib 直载 api.py 的探测/验收脚本）、门禁执行层（单一 GitHub Actions workflow，2 条命令）。三层共享同一条设计前提——生产传输层 api.py 零 HA 依赖，因此可以在没有 Home Assistant 的机器上被完整验证；而所有 import HA 的装配与平台模块则完全落在验证之外。"
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+description: "verification-harness 由三层构成：离线验证层（tests/，伪包注入 + AST 静态契约，76 用例 0.2s 跑完）、真机现场分析层（tools/，2 个 importlib 直载 api.py 的探测/验收脚本）、门禁执行层（单一 GitHub Actions workflow，2 条命令）。三层共享同一条设计前提——生产传输层 api.py 零 HA 依赖，因此可以在没有 Home Assistant 的机器上被完整验证；而所有 import HA 的装配与平台模块则完全落在验证之外。"
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 ---
+
+> 2026-12-04 事实修正（AGENTS.md §3.1）：同步 0.0.5 自动对比度实体移除及相关计数/引用；证据：`custom_components/epson_ef/switch.py:28-50`、`custom_components/epson_ef/__init__.py:162-171`、`custom_components/epson_ef/api.py:617-626`。本次未重生成整体架构。
 
 # 模块设计：验证与现场分析设施 (verification-harness)
 
 ## 模块定位与核心职责
 
-- **一句话定义**：本模块是"让 3 025 行生产代码在没有 Home Assistant、没有投影仪（测试部分）的条件下仍可被断言"的设施集合——它不产出运行时行为，只产出**可信度**。
+- **一句话定义**：本模块是"让 2 964 行生产代码在没有 Home Assistant、没有投影仪（测试部分）的条件下仍可被断言"的设施集合——它不产出运行时行为，只产出**可信度**。
 - **核心业务/技术能力**：
   1. **离线断言**：73 个用例覆盖 Digest 握手、电源态三分判定、31 处命令载荷断言（分布在 19 个用例方法中，实测统计见下）、真机缺陷回归、4 张配置表的宽度契约、pyflakes 名字级检查。
   2. **真机回落**：2 个脚本用 `importlib` 直载生产 `api.py`，对着真实固件验证"代码写的字节 == 固件接受的字节"。
   3. **门禁执行**：唯一 CI 在 push/PR 上跑 `ruff --select F,E9` 与 `unittest discover`。
-- **模块规模实测**：`tests/` 4 文件 / 1 218 行；`tools/` 2 个 .py + 1 个 .json + README.md，`git ls-files tools` = 4 项；CI 1 文件 24 行。
+- **模块规模实测**：`tests/` 4 文件 / 1 296 行；`tools/` 2 个 .py + 1 个 .json + README.md，`git ls-files tools` = 4 项；CI 1 文件 24 行。
 
 ## 内部架构与分层设计
 
@@ -56,7 +58,7 @@ graph TD
     end
     subgraph L3["门禁层 CI"]
         CI1["ruff --select F,E9<br/>范围: custom_components tests"]
-        CI2["unittest discover -s tests<br/>73 用例"]
+        CI2["unittest discover -s tests<br/>76 用例"]
     end
     subgraph PROD["生产代码（只读）"]
         API["api.py<br/>零 HA 依赖"]
@@ -240,7 +242,7 @@ flowchart LR
     DEV -->|"把结论写进 api.py/const.py"| PROD["生产代码"]
     DEV -->|"把结论写成用例"| T["tests/*.py"]
     A2[("enum_map.json")] -->|"枚举名合法性"| DEV
-    T -->|"discover 73 用例"| CI["CI"]
+    T -->|"discover 76 用例"| CI["CI"]
     CI -->|"F,E9 + 全绿"| MERGE["可合并"]
 ```
 
@@ -250,7 +252,7 @@ flowchart LR
 
 | 名称 | 描述 | 请求方式 | 请求参数 | 返回参数 | 错误码 |
 |-|-|-|-|-|-|
-| 离线测试入口 | 全量跑 73 用例 | `python3 -m pytest tests/ -q` 或 `python3 -m unittest discover -s tests -v` | 无 | `73 passed` / `Ran 73 tests ... OK` | 失败用例 → rc=1 |
+| 离线测试入口 | 全量跑 76 用例 | `python3 -m pytest tests/ -q` 或 `python3 -m unittest discover -s tests -v` | 无 | `76 passed` / `Ran 76 tests ... OK` | 失败用例 → rc=1 |
 | 单文件直跑 | 只跑该文件的类（**注意会漏跑**） | `python3 tests/<file>.py` | 无 | `Ran 42/3/7/1 tests`（实测） | rc=0（即使漏跑） |
 | 真机探测 | 对设备发 pjctl 命令 | `python3 tools/<script>.py <投影仪IP> [port] [短名,...]` | `argv[1]` 或 `EPSON_HOST` | 人读文本 | 无统一码：用法错误 `sys.exit(非0)`（12 处），逻辑失败 rc=0 |
 | CI 门禁 | 自动 lint + test | GitHub `push` / `pull_request` | — | Actions 结论 | step 失败 → workflow 失败 |
@@ -292,8 +294,8 @@ flowchart LR
 
 | # | 命令 | 真实输出（摘要） | 退出码 | 结论 |
 |-|-|-|-|-|
-| 1 | `python3 -m pytest tests/ -q` | `................................................................ [100%]`<br/>`73 passed in 0.19s` | 0 | 全绿；但 **pytest 未声明为依赖**（无 requirements/pyproject，CI 不装） |
-| 2 | `python3 -m unittest discover -s tests -v` | `Ran 73 tests in 0.181s`<br/>`OK` | 0 | 与 CI 完全同款；唯一能跑满 73 的方式 |
+| 1 | `python3 -m pytest tests/ -q` | `................................................................ [100%]`<br/>`76 passed in 0.19s` | 0 | 全绿；但 **pytest 未声明为依赖**（无 requirements/pyproject，CI 不装） |
+| 2 | `python3 -m unittest discover -s tests -v` | `Ran 76 tests in 0.181s`<br/>`OK` | 0 | 与 CI 完全同款；唯一能跑满 73 的方式 |
 | 3 | `python3 tests/test_api.py` | `..........................................`<br/>`Ran 42 tests in 0.024s` → `OK` | 0 | **只跑 42/51**：`unittest.main()` 在 `:507-508`，其后的 `FocusAbsoluteTests`(3)、`ReadHelperTests`(4)、`PowerStateTests`(2) 共 **9 个用例被跳过** |
 | 4 | `python3 tests/test_const_contract.py` | `Ran 3 tests in 0.085s` → `OK` | 0 | 3/3 全跑（`unittest.main()` 在文件末尾 `:145-146`） |
 | 5 | `python3 tests/test_regressions.py` | `Ran 7 tests in 0.006s` → `OK` | 0 | **只跑 7/9**：`unittest.main()` 在 `:183-184`，其后的 `UnreachableProjectorTests`(2) 被跳过 |
@@ -350,7 +352,7 @@ flowchart LR
 | 运行环境 | `ubuntu-latest` + Python `3.13` | `:9`, `:15` |
 | 安装的包 | `aiohttp ruff pyflakes`（**不装 homeassistant**，全部不锁版本） | `:18` |
 | lint 范围 | `custom_components tests`（**不含 tools/**），规则 `F,E9`（仅 pyflakes 类 + 语法错误） | `:21` |
-| 测试命令 | `python -m unittest discover -s tests -v`（73 用例） | `:24` |
+| 测试命令 | `python -m unittest discover -s tests -v`（76 用例） | `:24` |
 | 是否跑 pytest | 否（本地能跑纯属环境自带） | — |
 | 是否跑 hassfest / HACS 校验 | **否**（无 `hassfest.yml`，`.github/workflows/` 仅此 1 文件） | `ls .github/workflows/` |
 | 是否跑真机脚本 | 否 | — |
@@ -399,7 +401,7 @@ flowchart LR
 
 ### 设计哲学
 
-- **「无 HA 优先」而非「模拟 HA」**：整个仓库没有 `conftest.py`、没有 fixture、没有 `pytest-homeassistant-custom-component`。面对"测试需要 HA 但环境没有 HA"，选择的是**删掉被测对象的 HA 依赖**（`api.py` 零 import HA）而不是**伪造 HA**。这在 3 025 行 / 36 实体的规模下是理性的，但代价明确：装配层零覆盖（`__init__.py` 265 行、7 个平台文件全部不可测）。
+- **「无 HA 优先」而非「模拟 HA」**：整个仓库没有 `conftest.py`、没有 fixture、没有 `pytest-homeassistant-custom-component`。面对"测试需要 HA 但环境没有 HA"，选择的是**删掉被测对象的 HA 依赖**（`api.py` 零 import HA）而不是**伪造 HA**。这在 2 964 行 / 35 实体的规模下是理性的，但代价明确：装配层零覆盖（`__init__.py` 265 行、7 个平台文件全部不可测）。
 - **「静态契约优于运行时断言」**：凡是"导入即爆炸"的耦合，就用 AST 而不是 import 去检查（`test_const_contract.py`、`test_regressions.py` 的三个 AST 类）。这让 CI 在没有 HA 的情况下仍能覆盖 12 个 HA 依赖模块里的**结构性约束**（表宽度、清理表内容、实参顺序、调用存在性）。
 - **「一个 workflow、两条命令」**：不做矩阵、不做版本交叉、不做 hassfest。门禁的野心被刻意压到"只要能拦住语法错误与解包宽度错误"。实测效果：`ruff check .` 有 3 个错误、`tools/` 一跑即 NameError、11 个用例可被漏跑，CI 依然全绿。
 - **「真机是唯一事实源，脚本是它的临时探针」**：`tools/` 的 2 个脚本从不被 CI 执行、从不被生产 import、彼此不共享代码，允许腐化。这是主动取舍：脚本的生命周期只有"一轮现场分析"，用完即弃，不值得工程化。

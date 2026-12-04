@@ -8,7 +8,7 @@ id: ADR-pjctl-transport-002
 
 description: "电源状态判定采用『两级探针 + 单向异常重分类』：先用恒应答的 CONFIG_GET_PRODUCT_NAME 证活（失败→Unavailable，Timeout 升级为 Unavailable），再用仅唤醒态应答的 CONFIG_GET_LIGHT_TIME 判态（任何失败→off）。失败被分成四类异常，供上层分别决定重试/降级/上报。"
 
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 
 status: accepted
 
@@ -25,6 +25,8 @@ code_refs:
 
 ---
 
+> 2026-12-04 事实修正（AGENTS.md §3.1）：同步 0.0.5 自动对比度实体移除及相关计数/引用；证据：`custom_components/epson_ef/switch.py:28-50`、`custom_components/epson_ef/__init__.py:162-171`、`custom_components/epson_ef/api.py:617-626`。本次未重生成整体架构。
+
 # ADR-pjctl-transport-002: 电源判定与异常分类
 
 ## 状态
@@ -33,7 +35,7 @@ accepted
 
 ## 1. 背景
 
-**业务背景**：整个集成的一切行为都以"投影仪开还是关"为前提——实体可用性、诊断轮是否执行、写操作是否被允许、电源按钮该不该发盲 toggle 键。判错的代价很高：把待机判成不可达会让 36 个实体全部 `unavailable`；把断电判成"活着但卡住"会让 `turn_on` 静默无效。
+**业务背景**：整个集成的一切行为都以"投影仪开还是关"为前提——实体可用性、诊断轮是否执行、写操作是否被允许、电源按钮该不该发盲 toggle 键。判错的代价很高：把待机判成不可达会让 35 个实体全部 `unavailable`；把断电判成"活着但卡住"会让 `turn_on` 静默无效。
 
 **技术背景**：固件没有统一的 power-state 查询命令。实测（`api.py:225-233` 的 docstring）得到两条性质相反的观察：
 
@@ -78,7 +80,7 @@ accepted
 
 ### Option C：第三态
 
-"读不到"与"没醒"在本设备上是同一物理事实（`LIGHT_TIME` 在深待机直接断连），引入第三态等于引入一个不可判定的分支。诚实性由实体层的 `stale`/`assumed_state` 承担（`sensor.py:118-120`、`switch.py:166-169`），不由传输层制造伪精度。
+"读不到"与"没醒"在本设备上是同一物理事实（`LIGHT_TIME` 在深待机直接断连），引入第三态等于引入一个不可判定的分支。诚实性由实体层的 `stale`/`assumed_state` 承担（`sensor.py:118-120`、`switch.py:163-166`），不由传输层制造伪精度。
 
 ### Option D：原始异常上抛
 

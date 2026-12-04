@@ -3,7 +3,7 @@ project: "ha-epson-ef-projector"
 type: adr
 id: ADR-state-coordinator-001
 description: 用「表 + 通用实体类」承载 10 个可写设置，而不是为每个设置写一个实体类。表是纯数据和定宽元组，一处声明、四处解包（实体创建 ×2、轮询回读 ×2），代价是宽度成为跨文件契约，必须配 AST 级静态护栏。
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 status: accepted
 title: "声明式元组表驱动可写设置，而非逐实体类"
 date: 2026-11-07
@@ -14,6 +14,8 @@ code_refs:
   - custom_components/epson_ef/coordinator.py
   - tests/test_const_contract.py
 ---
+
+> 2026-12-04 事实修正（AGENTS.md §3.1）：同步 0.0.5 自动对比度实体移除及相关计数/引用；证据：`custom_components/epson_ef/switch.py:28-50`、`custom_components/epson_ef/__init__.py:162-171`、`custom_components/epson_ef/api.py:617-626`。本次未重生成整体架构。
 
 # ADR-001: 声明式元组表驱动可写设置
 
@@ -63,7 +65,7 @@ accepted
 
 ### Option B：逐实体类（未选）
 
-可读性与类型安全更好，但 10 个类的读写逻辑完全同构（`switch.py:104-117` 的 `_write` 对每个开关都一样）。重复 10 遍只增加了维护面，不增加表达力。且 Option B 并未消除「轮询侧要同步」的问题，只是把它藏得更深。
+可读性与类型安全更好，但 10 个类的读写逻辑完全同构（`switch.py:101-114` 的 `_write` 对每个开关都一样）。重复 10 遍只增加了维护面，不增加表达力。且 Option B 并未消除「轮询侧要同步」的问题，只是把它藏得更深。
 
 ### Option C：NamedTuple（未选，作为演进方向保留）
 
@@ -85,7 +87,7 @@ accepted
 ### 4.1 实施要点
 
 - 表头必须写明列语义，格式固定为 `(唯一后缀, 翻译键, GET 命令, SET 命令)`（`const.py:49`, `:69`）。
-- 第一列「唯一后缀」是三处主键：`settings` 键（`coordinator.py:95`）、`unique_id` 尾段（`switch.py:78`、`select.py:75`）、legacy 清理匹配（`__init__.py:146-150`）。
+- 第一列「唯一后缀」是三处主键：`settings` 键（`coordinator.py:95`）、`unique_id` 尾段（`switch.py:75`、`select.py:75`）、legacy 清理匹配（`__init__.py:146-150`）。
 - 标签列允许为 `None`，语义是「档位语义未确认，直接暴露原始值」（`const.py:73-74`, `:78`）。
 - 护栏：`tests/test_const_contract.py:111-125` 用 AST 求表宽度并比对**全部**解包点宽度（含推导式，`:64-88` 特意覆盖 `ast.comprehension` 因为 `select.py`/`switch.py` 用推导式）；`:127-142` 锁定解包点位置，防止有人把解包挪到测试看不到的地方。
 - 该测试**不 import 任何 HA 依赖**（docstring `:8-9` 明说「在无 HA 的 CI 环境也能跑」），这是它能在 CI 常驻的前提。

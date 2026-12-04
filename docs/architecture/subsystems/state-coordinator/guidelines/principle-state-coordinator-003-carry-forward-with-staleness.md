@@ -3,10 +3,12 @@ project: "ha-epson-ef-projector"
 type: development-principle
 id: principle-state-coordinator-003
 description: 读失败时跳过键而不是写 None，并在轮询末尾统一用上一轮值结转；同时必须让「陈旧」对下游可见（时间戳或 stale 标记）。这两件事是成对的——只做结转不做标记，等于用旧值伪装新值。
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 principle_category: 架构
 principle_scope: module
 ---
+
+> 2026-12-04 事实修正（AGENTS.md §3.1）：同步 0.0.5 自动对比度实体移除及相关计数/引用；证据：`custom_components/epson_ef/switch.py:28-50`、`custom_components/epson_ef/__init__.py:162-171`、`custom_components/epson_ef/api.py:617-626`。本次未重生成整体架构。
 
 # 结转旧值必须同时暴露陈旧性
 
@@ -18,7 +20,7 @@ principle_scope: module
 
 | # | 键 | 守卫 | 边界行为 |
 |-|-|-|-|
-| 1 | `product` | 无 `is not None` | 旧值为 `None` 时显式写回 `None`（消费方 `switch.py:83` 用 `or` 兜底） |
+| 1 | `product` | 无 `is not None` | 旧值为 `None` 时显式写回 `None`（消费方 `switch.py:80` 用 `or` 兜底） |
 | 2 | `standby_mode` | 无 `is not None` | 同上，但 `:131` 已挡住「读到 None 覆盖旧值」 |
 | 3 | `light_hours` + `light_extra` + `light_measured_at` | 以 `light_hours` 缺失为唯一判据 | **三键捆绑**结转，保证时间戳与读数同生同死 |
 | 4 | `diag` | 有 `is not None` | 引用复制，非深拷贝 |

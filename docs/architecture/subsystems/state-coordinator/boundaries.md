@@ -2,8 +2,10 @@
 project: "ha-epson-ef-projector"
 type: boundaries
 description: state-coordinator 负责把投影仪的无推送 HTTP 世界压缩成一份每轮重建的状态快照，并把「哪些设置可写、值域到哪里、按键码是什么」固化成声明式契约常量。它不实现协议（不建连接、不算 Digest、不拼 size）、不投影实体（不创建 Entity 类）、不装配生命周期（不读 config entry、不注册平台）。
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 ---
+
+> 2026-12-04 事实修正（AGENTS.md §3.1）：同步 0.0.5 自动对比度实体移除及相关计数/引用；证据：`custom_components/epson_ef/switch.py:28-50`、`custom_components/epson_ef/__init__.py:162-171`、`custom_components/epson_ef/api.py:617-626`。本次未重生成整体架构。
 
 # 模块边界
 
@@ -13,7 +15,7 @@ base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
 |-|-|-|
 |核心职责|快/慢双速轮询编排（`coordinator.py:37-154`）；轮询快照字典的装配与跨轮结转（`coordinator.py:39`, `:134-153`）；待机态下跳过引擎类只读命令的判定（`coordinator.py:61`）；契约常量与 4 张声明式实体表的声明（`const.py:53-92`, `:138-142`, `:195-219`）；固件值域与换算参数的唯一来源（`const.py:94-191`）|HTTP 会话/Digest 认证/超时（`api.py:93-216`）；`size=token 数` 的载荷拼装（`api.py:161-174`）；实体类定义与状态属性映射（`media_player.py`/`switch.py`/`select.py`/`number.py`/`sensor.py`/`button.py`/`binary_sensor.py`）；config entry 生命周期与平台转发（`__init__.py:166-206`）；服务注册（`services.py:38-94`）|
 |数据所有权|`coordinator.data` 这份快照：键集 `state`/`light_hours`/`light_extra`/`light_measured_at`/`diag`/`settings`/`product`/`standby_mode`（`coordinator.py:51-153`）；`_poll_count` 轮次计数（`coordinator.py:35`, `:38`）；`const.py` 全部模块级常量与 4 张表|实体对象自身的 `_attr_*` 与 `unique_id`；`api.py` 的 `_auth`/`_nc` 会话态（`api.py:84-85`）；`hass.data[DOMAIN][entry_id]` 字典（`__init__.py:195-201`）|
-|业务规则|「读失败不写 None，末尾统一结转」（`coordinator.py:124-153` 的 `is not None` 守卫与 `:135-153` 的 carry-forward）；「待机不读引擎查询」（`coordinator.py:61`）；「慢值每 12 轮刷一次」（`coordinator.py:59`）；「表宽度必须等于全部解包点宽度」（`tests/test_const_contract.py:111-125`）；「值域常量必须标注证据来源等级」（`const.py:68-74`, `:144-151`）|写入语义与乐观状态（`switch.py:104-117`、`select.py:104-113`、`number.py:123-133`）；盲 toggle 前的探针（`media_player.py:151-157`）；按键→keycode 解析（`services.py:48-53`）|
+|业务规则|「读失败不写 None，末尾统一结转」（`coordinator.py:124-153` 的 `is not None` 守卫与 `:135-153` 的 carry-forward）；「待机不读引擎查询」（`coordinator.py:61`）；「慢值每 12 轮刷一次」（`coordinator.py:59`）；「表宽度必须等于全部解包点宽度」（`tests/test_const_contract.py:111-125`）；「值域常量必须标注证据来源等级」（`const.py:68-74`, `:144-151`）|写入语义与乐观状态（`switch.py:101-114`、`select.py:104-113`、`number.py:123-133`）；盲 toggle 前的探针（`media_player.py:151-157`）；按键→keycode 解析（`services.py:48-53`）|
 
 ## 上下游总览
 
@@ -47,8 +49,8 @@ graph LR
 |依赖方 (Caller)|交互方式 (RPC/HTTP/Event/Direct)|契约/接口路径|
 |-|-|-|
 |entry-core（`__init__.py`）|Direct（构造 + 首刷）|`Ef50Coordinator(hass, api, poll_interval)`（`__init__.py:188`）、`async_config_entry_first_refresh()`（`:190`）；`:191` 只捕获 `ConfigEntryNotReady`，而本模块 `:45` 抛的是 `UpdateFailed` —— 两者是否为同一异常需查 HA 基类实现，本环境未安装 HA 无法核实 → `[待确认]`，见 risk.md R-SC-10|
-|entity-platforms（全部 7 个平台）|Direct（只读属性）|`coordinator.data[*]`：`media_player.py:100-136`、`sensor.py:67-119`、`switch.py:90-102`、`select.py:93-102`, `:143-150`、`number.py:111-140`, `:189-208`, `:263-280`, `:351-377`、`button.py:124-129`、`binary_sensor.py:52-56`|
-|entity-platforms（设备信息）|Direct|`coordinator.data["product"]` 作 `DeviceInfo.model`：`switch.py:83`、`select.py:85`、`number.py:96`、`button.py:128`、`sensor.py:49`、`binary_sensor.py:47`、`media_player.py:87`|
+|entity-platforms（全部 7 个平台）|Direct（只读属性）|`coordinator.data[*]`：`media_player.py:100-136`、`sensor.py:67-119`、`switch.py:87-99`、`select.py:93-102`, `:143-150`、`number.py:111-140`, `:189-208`, `:263-280`, `:351-377`、`button.py:124-129`、`binary_sensor.py:52-56`|
+|entity-platforms（设备信息）|Direct|`coordinator.data["product"]` 作 `DeviceInfo.model`：`switch.py:80`、`select.py:85`、`number.py:96`、`button.py:128`、`sensor.py:49`、`binary_sensor.py:47`、`media_player.py:87`|
 |entity-platforms（解包声明式表）|Direct（解包表元组）|`WRITABLE_SWITCHES` → `switch.py:38`；`WRITABLE_SELECTS` → `select.py:40`；`AMBIENT_LIGHT_SWITCHES` → `switch.py:45`；`AMBIENT_MODE_OPTIONS` → `select.py:124`, `:187`|
 |services.py|Direct（查表）|`KEYCODES.get(key)`（`services.py:49`），未命中且 key 是纯数字则直接当 keycode（`:50-51`）|
 |diagnostics.py|Direct（整份快照导出）|`dict(getattr(coordinator, "data", None) or {})`（`diagnostics.py:33`）|

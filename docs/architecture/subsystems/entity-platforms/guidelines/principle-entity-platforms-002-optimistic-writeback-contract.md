@@ -3,10 +3,12 @@ project: "ha-epson-ef-projector"
 type: development-principle
 id: principle-entity-platforms-002
 description: 实体写成功后，乐观值必须同时回填 coordinator.data 与实体本地属性，并（对有读通路的能力）紧接着 async_request_refresh()。只改 self._attr_* 会在下一帧被陈旧的 coordinator.data 覆盖回去；只回填缓存不刷新则要等下一个慢诊断轮（最坏 180s）才被固件真值确认。
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 principle_category: 架构
 principle_scope: module
 ---
+
+> 2026-12-04 事实修正（AGENTS.md §3.1）：同步 0.0.5 自动对比度实体移除及相关计数/引用；证据：`custom_components/epson_ef/switch.py:28-50`、`custom_components/epson_ef/__init__.py:162-171`、`custom_components/epson_ef/api.py:617-626`。本次未重生成整体架构。
 
 # 乐观写要双写回填，并按能力决定是否刷新
 
@@ -35,14 +37,14 @@ await self.coordinator.async_request_refresh()  # ④ 请求权威回读
 
 **当前实现的两处例外，都是有意的但会带来代价的**：
 
-- `switch.py:104-111` 的 6 个配置开关：双写做了（①②③），但**没有第 ④ 步**。后果是开关状态要等下一个慢诊断轮（`DIAGNOSTIC_EVERY_N_POLLS = 12` × 默认 15s ≈ 最坏 180s）才被固件真值确认；若固件实际未生效（如待机写入），界面会在 3 分钟内显示错误值。
+- `switch.py:101-108` 的 6 个配置开关：双写做了（①②③），但**没有第 ④ 步**。后果是开关状态要等下一个慢诊断轮（`DIAGNOSTIC_EVERY_N_POLLS = 12` × 默认 15s ≈ 最坏 180s）才被固件真值确认；若固件实际未生效（如待机写入），界面会在 3 分钟内显示错误值。
 - `media_player.py:207-216` 的静音：只写本地 `_attr_is_volume_muted`（③），**不碰** `coordinator.data`——因为设备侧根本没有静音状态可回读，回填缓存没有意义。这是"无读通路"情形，适用 principle-003。
 
 ## 为什么要这样
 
 1. **渲染优先级是硬的**：`native_value`/`current_option`/`is_on` 的实现决定了哪份数据赢。不回填缓存 = 白写。
 2. **收敛窗口由刷新时机决定**：有读通路时不刷新，乐观值就一直"自说自话"到下一个慢轮；慢轮间隔是 12 个轮询周期（`coordinator.py:59`），默认 15s/轮。
-3. **失败时不回填**：所有实体的写法都是"`await api...` 抛错则 `raise HomeAssistantError`，成功才回填"（`number.py:126-133`、`switch.py:105-111`、`select.py:106-113`）。这保证缓存里永远是"最后一次被设备接受的值"，不会被失败的意图污染。
+3. **失败时不回填**：所有实体的写法都是"`await api...` 抛错则 `raise HomeAssistantError`，成功才回填"（`number.py:126-133`、`switch.py:102-108`、`select.py:106-113`）。这保证缓存里永远是"最后一次被设备接受的值"，不会被失败的意图污染。
 
 ## 适用范围
 

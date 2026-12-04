@@ -3,7 +3,7 @@ project: "ha-epson-ef-projector"
 type: development-principle
 id: principle-entry-core-001
 description: "装配与迁移必须靠『读取当前状态再决定』实现幂等，而不是引入迁移标记位。setup 会被 HA 在重启、reload、退避重试、多 entry 场景下重复调用；版本门禁（entry.version==1）、身份短路（old_id==new_id）、服务短路（has_service）三者共同保证重复执行为空操作。"
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 principle_category: 架构
 principle_scope: module
 ---

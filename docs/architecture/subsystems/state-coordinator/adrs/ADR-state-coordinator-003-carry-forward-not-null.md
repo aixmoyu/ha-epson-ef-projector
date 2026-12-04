@@ -3,7 +3,7 @@ project: "ha-epson-ef-projector"
 type: adr
 id: ADR-state-coordinator-003
 description: 读命令失败时不把键写成 None，而是跳过该键并在轮询末尾用上一轮值结转（carry-forward），共 6 条规则；同时为可陈旧的值提供时间戳或 stale 标记。代价是陈旧度无上界，且读 settings 的 13 个实体目前没有陈旧标记。
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 status: accepted
 title: "读失败结转旧值而非置空"
 date: 2026-11-07
@@ -12,6 +12,8 @@ code_refs:
   - custom_components/epson_ef/sensor.py
   - custom_components/epson_ef/media_player.py
 ---
+
+> 2026-12-04 事实修正（AGENTS.md §3.1）：同步 0.0.5 自动对比度实体移除及相关计数/引用；证据：`custom_components/epson_ef/switch.py:28-50`、`custom_components/epson_ef/__init__.py:162-171`、`custom_components/epson_ef/api.py:617-626`。本次未重生成整体架构。
 
 # ADR-003: 读失败结转旧值而非置空
 
@@ -85,7 +87,7 @@ TTL 能让陈旧度有上界，理论上更严谨。但 27 个键各设 TTL 是�
 
 | # | 键 | 判据 | None 守卫 | 边界行为 | 证据 |
 |-|-|-|-|-|-|
-| 1 | `product` | `"product" not in data and self.data` | **无** | 旧值为 None 时显式写回 None；消费方 `switch.py:83` 用 `or "Epson EF Projector"` 兜底 | `:135-136` |
+| 1 | `product` | `"product" not in data and self.data` | **无** | 旧值为 None 时显式写回 None；消费方 `switch.py:80` 用 `or "Epson EF Projector"` 兜底 | `:135-136` |
 | 2 | `standby_mode` | 同上 | **无** | 但 `:131` 已挡住「读到 None 覆盖旧值」，故实际安全 | `:137-138` |
 | 3 | `light_hours` / `light_extra` / `light_measured_at` | `"light_hours" not in data` | 无（三键捆绑） | **三键必须同生同死**，否则出现「新读数配旧时间戳」的假新鲜 | `:139-144` |
 | 4 | `diag` | `"diag" not in data and self.data` | **有**（`:148` 判 `previous is not None`） | 引用复制，非深拷贝 | `:145-149` |
@@ -101,4 +103,4 @@ TTL 能让陈旧度有上界，理论上更严谨。但 27 个键各设 TTL 是�
 - **已知缺口 1：陈旧度无上界**。若设备连续 N 个慢轮都读不到某值，该值会无限期保持最后一次成功读数。唯一的时间信息是 `light_measured_at`（且只在 `light_hours` 上）。其余 26 个键（`diag` 17 + `settings` 10 中的大部分）**没有任何时间信息**。
 - **已知缺口 2：13 个读 `settings` 的实体无陈旧标记**。`switch.py`、`select.py`、`number.py` 的 `settings` 类实体都没有 `stale` 属性，也不暴露 `measured_at`。用户在设备关机后看到「亮度 100%」无法分辨这是当前值还是关机前的值。`sensor.py` 的两个传感器有 `stale`（`:76`, `:118-119`），形成不一致（R-SC-03）。
 - **已知缺口 3：`product` 与 `standby_mode` 的结转缺 None 守卫**，与 `diag`/`settings` 的写法不对称。当前无害（`:122` 与 `:131` 已挡住 None），但属脆弱的隐式依赖。
-- **与实体的隐式协作**：实体侧写乐观值时直接改 `coordinator.data["settings"]`（`switch.py:109-110`、`select.py:110-111`、`number.py:129-130`, `:216-217`, `:297-298`, `:392-393`），而本模块 `:117` 的 `dict()` 浅拷贝会把这些乐观值一并带入下一轮。这个协作**未被任何文档或类型声明固化**，若将来改成深拷贝或重建快照，乐观值会立即消失（R-SC-14）。
+- **与实体的隐式协作**：实体侧写乐观值时直接改 `coordinator.data["settings"]`（`switch.py:106-107`、`select.py:110-111`、`number.py:129-130`, `:216-217`, `:297-298`, `:392-393`），而本模块 `:117` 的 `dict()` 浅拷贝会把这些乐观值一并带入下一轮。这个协作**未被任何文档或类型声明固化**，若将来改成深拷贝或重建快照，乐观值会立即消失（R-SC-14）。

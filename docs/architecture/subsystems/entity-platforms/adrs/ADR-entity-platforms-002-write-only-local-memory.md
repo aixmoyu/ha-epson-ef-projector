@@ -3,7 +3,7 @@ project: "ha-epson-ef-projector"
 type: adr
 id: ADR-entity-platforms-002
 description: "无读通路的 7 个实体选择『RestoreEntity 本地记忆 + assumed_state 显式声明』而不是隐藏实体、也不是伪造真值。理由是这些能力客观上只能写不能读（GET 全 FAIL 有实测记录），隐藏会剥夺可用的控制能力，伪造则破坏信任。代价是状态随实体遥控器使用而永久漂移，且用户只能靠 assumed_state 徽标识别。"
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 status: accepted
 title: "写-only 能力以本地记忆 + assumed_state 暴露，不隐藏也不伪造"
 date: 2026-11-07
@@ -15,6 +15,8 @@ code_refs:
   - custom_components/epson_ef/const.py
 ---
 
+> 2026-12-04 事实修正（AGENTS.md §3.1）：同步 0.0.5 自动对比度实体移除及相关计数/引用；证据：`custom_components/epson_ef/switch.py:28-50`、`custom_components/epson_ef/__init__.py:162-171`、`custom_components/epson_ef/api.py:617-626`。本次未重生成整体架构。
+
 # ADR-002: 写-only 能力以本地记忆 + assumed_state 暴露
 
 ## 状态
@@ -23,15 +25,14 @@ accepted（7 个实体完整适用；`media_player` 静音部分适用，见备�
 
 ## 1. 背景
 
-**业务背景**：氛围灯（开关/亮度/模式）、测试图案、自动对比度、静音——这些是用户真实想控制的能力。氛围灯的写命令已在真机验证成功（`const.py:144-149` 记录 `"1 <mode> 48"`、`"3 <01> 48"`、`"9 <0-255> 48"` 三条均 SUCCESS）。
+**业务背景**：氛围灯（开关/亮度/模式）、测试图案、静音——这些是用户真实想控制的能力。氛围灯的写命令已在真机验证成功（`const.py:144-149` 记录 `"1 <mode> 48"`、`"3 <01> 48"`、`"9 <0-255> 48"` 三条均 SUCCESS）。
 
 **技术背景**：这些能力的**读通路不存在**，且不是"暂时没找到"而是"反复探测确认失败"：
 
 | 能力 | 探测结论 | 证据 |
 |-|-|-|
 |氛围灯全部子索引|`GET_AMBIENT_LIGHT "3"/"4"/"5"/"31"/"32"` 在本机（HB71）全部 FAIL，机身 UI 读侧也只回静态默认值|`const.py:150-151`|
-|自动对比度|`GET_AUTO_CONTRAST` 带参实测 FAIL|`api.py:626-630`|
-|测试图案|无对应读命令，只有 `CONFIG_GET_ESCVP` 透传写|`switch.py:252-258`|
+|测试图案|无对应读命令，只有 `CONFIG_GET_ESCVP` 透传写|`switch.py:189-195`|
 |静音|固件只暴露 toggle 键 164，无状态查询|`media_player.py:48-49`、`:208-211`|
 
 **核心问题**：对一个"能写但永远读不回来"的设备能力，Home Assistant 实体应该如何表达它的状态？
@@ -61,9 +62,9 @@ accepted（7 个实体完整适用；`media_player` 静音部分适用，见备�
 ### Option A：RestoreEntity + assumed_state
 
 三件套落地：
-1. 继承 `RestoreEntity`，`async_added_to_hass` 里从 `last_state` 恢复，且守卫 `unknown`/`unavailable`（`switch.py:158-164`、`select.py:141-145`、`number.py:433-442`）；
-2. `assumed_state` property 返回 `True`（`switch.py:166-169`、`:227-230`、`:287-290`、`select.py:147-150`、`number.py:444-447`）；
-3. 写成功才 `self._attr_* = value`，失败只抛错（`switch.py:171-179`）。
+1. 继承 `RestoreEntity`，`async_added_to_hass` 里从 `last_state` 恢复，且守卫 `unknown`/`unavailable`（`switch.py:155-161`、`select.py:141-145`、`number.py:433-442`）；
+2. `assumed_state` property 返回 `True`（`switch.py:163-166`、`:227-230`、`:287-290`、`select.py:147-150`、`number.py:444-447`）；
+3. 写成功才 `self._attr_* = value`，失败只抛错（`switch.py:168-176`）。
 
 ### Option D：静默默认值（当前静音的做法）
 
@@ -75,7 +76,7 @@ accepted（7 个实体完整适用；`media_player` 静音部分适用，见备�
 
 **选择理由**：
 
-1. 对照 D1：Option A 保留全部 7 个能力的可操作性（氛围灯三件套、测试图案、自动对比度、静音）；Option B/C 都牺牲了可用性。
+1. 对照 D1：Option A 保留已验证能力的可操作性（氛围灯三件套、测试图案、静音）；Option B/C 都牺牲了可用性。
 2. 对照 D2：只有 Option A 与 Option C 诚实。Option C 的诚实是以可用性为代价的过度保守——对一个已经真机验证写通路的能力，"能写但界面永远 unknown"会让用户反复怀疑是否生效。
 3. 对照 D3：只有 Option A 提供跨重启连续性（`RestoreEntity`）。
 4. 对照 D4：`assumed_state=True` 时 HA 前端仍正常渲染控件，只是加徽标，交互不受限。
@@ -83,9 +84,9 @@ accepted（7 个实体完整适用；`media_player` 静音部分适用，见备�
 ### 4.1 实施要点
 
 - **必须三件套齐备**：`RestoreEntity` + `assumed_state` + 写成功才翻转。缺 `assumed_state` 即退化为 Option D（静音现状）。
-- **恢复守卫**：`last_state.state not in ("unknown", "unavailable")` 才恢复（`switch.py:161-164`），否则沿用 `None`。
-- **失败零副作用**：`except EpsonApiError: raise HomeAssistantError(...)` 之后才翻转（`switch.py:174-179`）。
-- **错误文案带前置条件**：`"氛围灯写入失败(投影仪需处于唤醒状态)"`（`switch.py:175-177`）——因为这些命令在待机时确实会 FAIL。
+- **恢复守卫**：`last_state.state not in ("unknown", "unavailable")` 才恢复（`switch.py:158-161`），否则沿用 `None`。
+- **失败零副作用**：`except EpsonApiError: raise HomeAssistantError(...)` 之后才翻转（`switch.py:171-176`）。
+- **错误文案带前置条件**：`"氛围灯写入失败(投影仪需处于唤醒状态)"`（`switch.py:172-174`）——因为这些命令在待机时确实会 FAIL。
 - **不回填 `coordinator.data`**：无读通路意味着缓存里没有可覆盖的权威值，回填反而会污染共享字典。
 - **属性补充**：有读通路的写-only 变体（如 `number.ambient_brightness`）仍需 `raw_value`；纯写-only 项则无需。
 

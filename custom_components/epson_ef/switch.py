@@ -48,9 +48,6 @@ async def async_setup_entry(
     async_add_entities(
         [Ef50TestPatternSwitch(entry, data["coordinator"], data["base_id"])]
     )
-    async_add_entities(
-        [Ef50AutoContrastSwitch(entry, data["coordinator"], data["base_id"])]
-    )
 
 
 class Ef50ConfigSwitch(CoordinatorEntity[Ef50Coordinator], SwitchEntity):
@@ -174,66 +171,6 @@ class Ef50AmbientLightSwitch(
         except EpsonApiError as err:
             raise HomeAssistantError(
                 f"氛围灯写入失败(投影仪需处于唤醒状态): {err}"
-            ) from err
-        self._attr_is_on = on
-        self.async_write_ha_state()
-
-    async def async_turn_on(self, **kwargs: Any) -> None:
-        await self._write(True)
-
-    async def async_turn_off(self, **kwargs: Any) -> None:
-        await self._write(False)
-
-
-class Ef50AutoContrastSwitch(
-    CoordinatorEntity[Ef50Coordinator], SwitchEntity, RestoreEntity
-):
-    """引擎自动对比度开关(CONFIG_SET_AUTO_CONTRAST,写-only 乐观状态)。
-
-    写通路真机验证(SET "0"/"1" 均 SUCCESS),读通路 GET_AUTO_CONTRAST
-    带参 FAIL(HB71 无读通路),与氛围灯开关同款乐观模式
-    (RestoreEntity + assumed_state)。注意:机身菜单「动态对比度」是
-    另一个命令(DYNAMIC_CONTRAST,select 实体),本开关是引擎侧自动对比度。
-    ⚠️ 效果未可感知验证:实机对比观察不明显。
-    """
-
-    _attr_has_entity_name = True
-    _attr_translation_key = "auto_contrast"
-    _attr_icon = "mdi:contrast-circle"
-
-    def __init__(
-        self, entry: ConfigEntry, coordinator: Ef50Coordinator, base_id: str
-    ) -> None:
-        super().__init__(coordinator)
-        self._entry = entry
-        self._attr_unique_id = f"{base_id}-setting-auto_contrast"
-        self._attr_is_on: bool | None = None
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, base_id)},
-            name=entry.data.get("name", DEFAULT_NAME),
-            manufacturer="EPSON",
-            model=(coordinator.data or {}).get("product") or "Epson EF Projector",
-        )
-
-    async def async_added_to_hass(self) -> None:
-        await super().async_added_to_hass()
-        last_state = await self.async_get_last_state()
-        if last_state is not None and last_state.state not in (
-            "unknown", "unavailable",
-        ):
-            self._attr_is_on = last_state.state == "on"
-
-    @property
-    def assumed_state(self) -> bool:
-        # 读通路 FAIL,状态不可读,明确标记为假设状态
-        return True
-
-    async def _write(self, on: bool) -> None:
-        try:
-            await self.coordinator.api.set_auto_contrast(on)
-        except EpsonApiError as err:
-            raise HomeAssistantError(
-                f"自动对比度写入失败(投影仪需处于唤醒状态): {err}"
             ) from err
         self._attr_is_on = on
         self.async_write_ha_state()

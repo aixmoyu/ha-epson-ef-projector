@@ -2,8 +2,10 @@
 project: "ha-epson-ef-projector"
 type: boundaries
 description: "verification-harness 是本仓库的证据与门禁设施：tests/ 用伪包注入 + AST 静态解析在无 Home Assistant 的环境里锁定传输层协议与配置表结构契约，tools/ 用 importlib 直载生产 api.py 回落真实固件能力，.github/workflows/tests.yml 是唯一自动化门禁。它验证其余 4 个生产模块，自身不参与运行时加载，也不被生产代码反向依赖。"
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 ---
+
+> 2026-12-04 事实修正（AGENTS.md §3.1）：同步 0.0.5 自动对比度实体移除及相关计数/引用；证据：`custom_components/epson_ef/switch.py:28-50`、`custom_components/epson_ef/__init__.py:162-171`、`custom_components/epson_ef/api.py:617-626`。本次未重生成整体架构。
 
 # 模块边界
 
@@ -11,7 +13,7 @@ base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
 
 | 维度 | 本领域负责 | 本领域不负责（属于其他领域） |
 |-|-|-|
-| 核心职责 | 离线单元/契约测试（`tests/` 4 文件 1218 行 73 用例）；真机现场分析探测与功能验收（`tools/` 2 个 .py + 1 个 .json + 1 份 README）；CI 门禁定义与执行（`.github/workflows/tests.yml:1-24`） | 生产运行时行为本身（`api.py`/`coordinator.py`/7 个平台/`__init__` 属其他 4 模块） |
+| 核心职责 | 离线单元/契约测试（`tests/` 4 文件 1218 行 76 用例）；真机现场分析探测与功能验收（`tools/` 2 个 .py + 1 个 .json + 1 份 README）；CI 门禁定义与执行（`.github/workflows/tests.yml:1-24`） | 生产运行时行为本身（`api.py`/`coordinator.py`/7 个平台/`__init__` 属其他 4 模块） |
 | 数据所有权 | `tools/enum_map.json`（71 CONFIG + 27 NOTIFY 枚举映射）、`tests/` 内的测试替身（`FakeSession`/`FakeResponse`，`tests/test_api.py:40-92`） | `coordinator.data` 共享字典、实体状态、HA 配置项、`const.STANDBY_MODE_OPTIONS` 等生产数据（本模块只读） |
 | 业务规则 | 「表宽度 == 解包宽度」契约（`tests/test_const_contract.py:111-125`）；「size=token 数」载荷契约（`tests/test_api.py:235-244`）；「待机不得升级为不可达」语义（`tests/test_regressions.py:186-219`）；CI 只拦 F,E9 | 协议命令语义的正确性（由真机决定，本模块只记录）、实体命名与翻译（`strings.json`/`translations/` 属实体平台域） |
 | 变更权限 | 可新增/修改测试与探测脚本、可调整 CI 门禁范围与规则集 | **不得**修改生产代码来让测试变绿；本模块对生产代码只有读权限（`grep -rn "tests\|tools" custom_components/epson_ef/*.py` 无 import 命中，反向依赖为零） |
@@ -21,7 +23,7 @@ base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
 ```mermaid
 graph LR
     subgraph SELF["本模块 In-Scope"]
-        T["tests/<br/>4 文件 · 73 用例"]
+        T["tests/<br/>4 文件 · 76 用例"]
         TL["tools/<br/>20 脚本 + 1 sh + 2 json"]
         CI[".github/workflows/tests.yml<br/>唯一门禁"]
     end
@@ -52,7 +54,7 @@ graph LR
 
 | 依赖方 (Caller) | 交互方式 | 契约/接口路径 |
 |-|-|-|
-| 开发者 / 维护者 | 手工命令行 | `python3 -m pytest tests/ -q`（实测 73 passed）；`python3 -m unittest discover -s tests -v`（实测 Ran 73 OK）；`python3 tools/<script>.py <投影仪IP>`（`tools/README.md:8-15`） |
+| 开发者 / 维护者 | 手工命令行 | `python3 -m pytest tests/ -q`（实测 76 passed）；`python3 -m unittest discover -s tests -v`（实测 Ran 73 OK）；`python3 tools/<script>.py <投影仪IP>`（`tools/README.md:8-15`） |
 | GitHub Actions | 事件触发（push / pull_request） | `.github/workflows/tests.yml:3-5`；无 tag/release 触发，仓库仅此 1 个 workflow |
 | （无其他代码调用方） | — | 生产包不 import 测试或工具：`custom_components/epson_ef/*.py` 中无 `tests`/`tools` 的 import（`grep` 实测 0 命中） |
 
@@ -86,7 +88,7 @@ graph LR
 
 | 日期 | 变更内容 | 根因 / 触发 | 关联工件 |
 |-|-|-|-|
-| 2026-11-01 | 新增 `tests/test_const_contract.py`（3 用例）把"表宽度==解包宽度"从人工检查升级为 AST 契约 | BLOCKER-1：`WRITABLE_SELECTS` 5→6 元组而 `coordinator.py:97` 漏改，36 实体全部 unavailable | `tests/test_const_contract.py:1-15` |
+| 2026-11-01 | 新增 `tests/test_const_contract.py`（3 用例）把"表宽度==解包宽度"从人工检查升级为 AST 契约 | BLOCKER-1：`WRITABLE_SELECTS` 5→6 元组而 `coordinator.py:97` 漏改，35 实体全部 unavailable | `tests/test_const_contract.py:1-15` |
 | 2026-11-01 | 新增 `tests/test_regressions.py` 的 `EntityRegistryApiTests`，用 AST 校验 `async_get_entity_id` 实参顺序 | MAJOR-2：`(platform, DOMAIN, uid)` 与真实签名 `(domain, platform, unique_id)` 写反，字符串参数不报错、静默失效 | `tests/test_regressions.py:141-170` |
 | 2026-11-01 | 新增 `FocusPositioningTests`，固化"必须 MAX/MIN 连续移动 + OFF 收尾 + 取消时仍发 OFF" | MAJOR-3：按"每步 10"换算的旧算法到不了远距离目标（150 从 89 只到 128） | `tests/test_regressions.py:38-94`、`const.py:105-127` |
 | 2026-11-07 | 新增 `FocusAbsoluteTests` + `UnreachableProjectorTests`（5 用例），并把 `unittest.main()` 留在文件中部的历史缺陷暴露出来 | 真机复测对焦语义；不可达语义修正 | `tests/test_api.py:511-567`、`tests/test_regressions.py:186-219` |

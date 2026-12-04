@@ -2,8 +2,10 @@
 project: "ha-epson-ef-projector"
 type: scenario-view
 description: "六个端到端场景串起四张视图：电源盲 toggle 的强一致确认、对焦无绝对定位命令下的闭环、可写设置的乐观写+慢轮询收敛、无读通路能力的纯本地记忆、序列号优先的设备身份建立与漂移迁移、以及绕过实体的任意命令注入。每个场景都落到同一套『单轮询源 + 单一 HTTP 适配器』结构上。"
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 ---
+
+> 2026-12-04 事实修正（AGENTS.md §3.1）：同步 0.0.5 自动对比度实体移除及相关计数/引用；证据：`custom_components/epson_ef/switch.py:28-50`、`custom_components/epson_ef/__init__.py:162-171`、`custom_components/epson_ef/api.py:617-626`。本次未重生成整体架构。
 
 # 场景视图（核心场景与四视图追溯）
 
@@ -18,7 +20,7 @@ base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
 | SC-001 | 开机 / 关机（盲 toggle 的强一致确认） | HA 用户、自动化、语音 | `entry-core`, `state-coordinator`, `pjctl-transport`, `entity-media-player` | 强一致（动作前探测 + 动作后确认） | §2.1 |
 | SC-002 | 对焦绝对定位（无 set-absolute 命令的闭环） | HA 用户设置 number 目标值 | `entity-number`, `pjctl-transport`, `contract-const` | 强一致（每轮回读 POS） | §2.2 |
 | SC-003 | 可写设置的读取与变更（亮度/投影方式/增益…） | HA 用户、自动化 | `entity-number`/`entity-select`/`entity-switch`, `contract-const`, `state-coordinator`, `pjctl-transport` | 最终一致（≤12 个轮询周期） | §2.3 |
-| SC-004 | 无读通路能力的写入（氛围灯/自动对比度/测试图案/静音） | HA 用户 | `entity-switch`/`entity-select`/`entity-number`/`entity-media-player`, `pjctl-transport` | 无收敛（assumed_state + 本地记忆） | §2.4 |
+| SC-004 | 无读通路能力的写入（氛围灯/测试图案/静音） | HA 用户 | `entity-switch`/`entity-select`/`entity-number`/`entity-media-player`, `pjctl-transport` | 无收敛（assumed_state + 本地记忆） | §2.4 |
 | SC-005 | 首次接入、设备身份建立与地址漂移迁移 | HA 用户（配置流 / 重新配置） | `entry-core`, `entry-config-flow`, `pjctl-transport`, `diagnostics` | 强一致（身份写入成功才继续装配） | §2.5 |
 | SC-006 | 任意命令注入与快捷动作（10 按钮 + 2 服务） | HA 用户、自动化、调试者 | `entity-button`, `action-services`, `pjctl-transport`, `contract-const` | 最弱（即发即弃，失败仅抛错/写事件） | §2.6 |
 
@@ -125,7 +127,7 @@ sequenceDiagram
     EN->>API: CONFIG_SET_* params（10s；401 重试 1 次）
     alt 成功
         API-->>EN: resultCode=0
-        EN->>CD: setdefault("settings")[suffix]=value（number.py:129 / switch.py:109 / select.py:110）
+        EN->>CD: setdefault("settings")[suffix]=value（number.py:129 / switch.py:106 / select.py:110）
         EN->>EN: async_write_ha_state()
         opt 有读通路的实体
             EN->>CO: await async_request_refresh()
@@ -145,23 +147,22 @@ sequenceDiagram
 | `Ef50RefreshTimerNumber` | `settings.refresh_timer` | 是 | 下一诊断周期 | `number.py:210-220`；`coordinator.py:106-108` |
 | `Ef50ColorGainNumber` ×3 | `diag.color_gain`（三通道**共享一条 GET**） | 是 | 下一诊断周期 | `number.py:351-396`；`coordinator.py:77` |
 | `Ef50ConfigSelect` ×3 | `settings.<suffix>` | 是 | 下一诊断周期 | `select.py:99-107`；`coordinator.py:97-101` |
-| `Ef50ConfigSwitch` ×6 | `settings.<suffix>` | **否** | 下一诊断周期（≤12×poll_interval） | `switch.py:104-111`；`coordinator.py:92-96` |
+| `Ef50ConfigSwitch` ×6 | `settings.<suffix>` | **否** | 下一诊断周期（≤12×poll_interval） | `switch.py:101-108`；`coordinator.py:92-96` |
 
 **关键边界**：待机时整段 `settings` 不刷新（落位于 `if state == "on":` 内，`custom_components/epson_ef/coordinator.py:61`, `:116`），因此关机期间乐观值可持续偏离（例如他人用遥控器改过亮度）。
 
 ### 2.4 SC-004 无读通路能力的写入：纯本地记忆
 
-**触发者**：氛围灯开/关 ×3、氛围灯亮度、氛围灯模式、自动对比度、测试图案、静音。
-**参与单元**：乐观态实体、`EpsonApi.set_ambient_light` / `set_ambient_brightness` / `set_ambient_mode` / `set_auto_contrast` / `set_test_pattern` / `send_keyevent(164)`。
+**触发者**：氛围灯开/关 ×3、氛围灯亮度、氛围灯模式、测试图案、静音。
+**参与单元**：乐观态实体、`EpsonApi.set_ambient_light` / `set_ambient_brightness` / `set_ambient_mode` / `set_test_pattern` / `send_keyevent(164)`。
 **一致性策略**：无收敛——固件 GET 全部 FAIL（HB71 实测），故不假装可读：写成功才翻本地值，跨重启用 `RestoreEntity` 恢复，并对 HA 显式声明 `assumed_state = True`。
 
 | 能力 | 写命令 | 读通路 | 状态表达 | 证据 |
 |-|-|-|-|-|
-| 氛围灯开/关 ×3 | `CONFIG_SET_AMBIENT_LIGHT` `"3|4|5 <01> [48]"` | 无（本机全 FAIL） | `assumed_state=True` + RestoreEntity | `api.py:387-398`；`switch.py:120-185` |
+| 氛围灯开/关 ×3 | `CONFIG_SET_AMBIENT_LIGHT` `"3|4|5 <01> [48]"` | 无（本机全 FAIL） | `assumed_state=True` + RestoreEntity | `api.py:387-398`；`switch.py:117-182` |
 | 氛围灯亮度 | `"9 <0-255> 48"`（UI 0–100 ×2.55） | 无 | `assumed_state=True` + RestoreEntity | `api.py:400-409`；`const.py:155-156`；`number.py:399-452` |
 | 氛围灯模式 | `"1 <mode> 48"`（MODE1..4=3..6） | 无 | `assumed_state=True` + RestoreEntity | `api.py:411-418`；`const.py:158-163`；`select.py:111-162` |
-| 自动对比度 | `CONFIG_SET_AUTO_CONTRAST` `"1"/"0"` | 无（带参 GET 亦 FAIL） | `assumed_state=True` + RestoreEntity | `api.py:623-632`；`switch.py:188-246` |
-| 测试图案 | `CONFIG_GET_ESCVP` `"2 AGPATTERN 01/00"` | 无 | `assumed_state=True` + RestoreEntity | `api.py:420-430`；`const.py:182-183`；`switch.py:249-304` |
+| 测试图案 | `CONFIG_GET_ESCVP` `"2 AGPATTERN 01/00"` | 无 | `assumed_state=True` + RestoreEntity | `api.py:420-430`；`const.py:182-183`；`switch.py:185-241` |
 | 静音 | `NOTIFY_KEYEVENT 164`（纯 toggle） | 无 | RestoreEntity（**未**设 assumed_state） | `media_player.py:50`, `:75-81`, `:207-216` |
 
 **已知漂移源**：物理遥控器或机身菜单改了状态，集成无从得知（无推送、无读通路），只能等用户手动同步——`media_player.py:208-211` 的注释明确承认这一点。
@@ -223,14 +224,13 @@ flowchart TD
 | 可用性：设备离线可区分 | 离线判 `unavailable`，且"关机"与"卡死"不得混淆 | 4 类异常语义化 + liveness 超时归一化（`api.py:40-61`, `:236-246`）；`Ef50ConnectivitySensor` 恒 `available=True` 以便报告"离线"（`binary_sensor.py:49-52`） | 达成；但服务端真挂起时仍只能等 10s 超时，无熔断 |
 | 时效性：状态可见延迟 | 电源态 ≤ 1 个 `poll_interval`（默认 15s，可配 5–300s，`const.py:11`、`config_flow.py:63`） | 快探针每轮执行（`coordinator.py:42-56`） | 达成；但慢诊断最坏 ≈320s（32×10s）可挤占后续轮询 |
 | 一致性：可读设置 | 写后 ≤ 12 个轮询周期收敛到固件真值 | 乐观写 + 慢诊断回读覆盖（`coordinator.py:116-119`） | 达成；`Ef50ConfigSwitch` 不主动 refresh，收敛偏慢 |
-| 可辨识性：不可读状态 | 不得伪装成真值 | `assumed_state=True`（`switch.py:166-169`、`number.py:444-447`、`select.py:147-150`）+ `raw_value` 属性 | 达成；静音例外（无 `assumed_state`，`media_player.py:50`） |
+| 可辨识性：不可读状态 | 不得伪装成真值 | `assumed_state=True`（`switch.py:163-166`、`number.py:444-447`、`select.py:147-150`）+ `raw_value` 属性 | 达成；静音例外（无 `assumed_state`，`media_player.py:50`） |
 | 可运维性：身份稳定 | IP 变化不丢历史 | serial 优先 + `Store` 钉住 + 注册表迁移（`__init__.py:42-120`） | 达成；config entry unique_id 仍用 host:port 是缺口 |
 | 可排障性 | 无需复现即可定位协议问题 | `diagnostics.py` 导出 entry/identity/coordinator/api 四段，四段全部经 `async_redact_data` 脱敏 host / base_id / serial（`diagnostics.py:15-62`）+ `raw_request` 透传 | 达成；无 trace/span |
-| 可测试性 | 协议层可离线验证 | `api.py` 零 HA 依赖（`api.py:1-3`）+ 73 用例离线套件 | 达成；HA 装配层零覆盖（CI 不装 homeassistant，`.github/workflows/tests.yml:18`） |
+| 可测试性 | 协议层可离线验证 | `api.py` 零 HA 依赖（`api.py:1-3`）+ 76 用例离线套件 | 达成；HA 装配层零覆盖（CI 不装 homeassistant，`.github/workflows/tests.yml:18`） |
 
 ## 5. 未覆盖 / 待确认场景
 
 - **[未覆盖] 多投影仪并发场景**：代码支持多 entry（`services.py:32-35` 取"第一个 entry"当未指定 entity 时），但仓库无任何多实例测试或真机记录；`services.py:31-35` 的"取第一个"语义在多设备下是含糊的。
 - **[未覆盖] 固件升级 / 换机型场景**：无版本探测、无兼容降级；`product name` 仅用于展示（`media_player.py:87`）。HB71 之外机型的读通路/命令可用性完全未知。
 - **[待确认: 是否存在被刻意排除但用户期望的场景（如"立即开始刷新并关机"）？]** 代码把 `CONFIG_SET_REFRESH "1"` 判定为危险命令而不暴露（`api.py:481-488`、`const.py:50-52`），但 `raw_request` 服务仍可发；是否需要在服务层做参数级拦截，属产品决策。
-- **[待确认: 自动对比度开关的实际效果]** `switch.py:196-198` 注释自承"效果未可感知验证"，是否为可发布功能需维护者裁决。

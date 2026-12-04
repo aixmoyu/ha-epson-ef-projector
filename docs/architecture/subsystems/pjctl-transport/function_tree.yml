@@ -1,7 +1,8 @@
+# 2026-12-04 事实修正：移除自动对比度实体节点，校正受影响的计数与引用；证据见 switch.py:28-50、__init__.py:162-171、api.py:617-626。
 # ════════════════════════════════════════════════════════════════════════════
 # 模块功能树 — pjctl-transport
 # project: "ha-epson-ef-projector"
-# base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+# base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 # 说明: 节点名为「业务能力」，不含 EpsonApi/request/probe_state/goto_focus 等代码名。
 #       证据一律相对仓库根。校验: scripts/validate-function-tree.mjs
 # ════════════════════════════════════════════════════════════════════════════
@@ -240,7 +241,7 @@
     - id: '2111'
       type: function_constraint
       name: 写失败必须上抛
-      description: 写方法不捕获异常（区别于读方法），由平台层翻译成 HomeAssistantError（如 `number.py:290-295`, `switch.py:172-177`）。静默吞掉会让用户以为设置已生效。
+      description: 写方法不捕获异常（区别于读方法），由平台层翻译成 HomeAssistantError（如 `number.py:290-295`, `switch.py:169-174`）。静默吞掉会让用户以为设置已生效。
   - id: '22'
     type: function
     name: 调整画面几何

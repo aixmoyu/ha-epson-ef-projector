@@ -3,10 +3,12 @@ project: "ha-epson-ef-projector"
 type: development-principle
 id: principle-global-002
 description: "凡涉及固件行为的地方，以真机实测结论为准并把结论写进注释与常量；代码注释中反复出现的『Live-verified / 实测 / 第 N 轮确认』就是本项目的契约文档，任何现场分析推断都不得凌驾于实测之上。"
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 principle_category: 工程
 principle_scope: global
 ---
+
+> 2026-12-04 事实修正（AGENTS.md §3.1）：同步 0.0.5 自动对比度实体移除及相关计数/引用；证据：`custom_components/epson_ef/switch.py:28-50`、`custom_components/epson_ef/__init__.py:162-171`、`custom_components/epson_ef/api.py:617-626`。本次未重生成整体架构。
 
 # 设备实测优先于现场分析推断（注释即契约）
 
@@ -18,7 +20,7 @@ principle_scope: global
 2. 对焦 `INC/DEC` 的步长**不是固定 ±10**：换向后首步 ±10、同向后续仅 ±1，且与空闲时长无关。注释把被推翻的旧假设与真实测量值并列记录（`const.py:105-133`），并附真机数据（"INC 124→134、134→135…"）。
 3. `GET_REFRESH` 返回的是**小时数**而非 0/1 标志，`SET_REFRESH "1"` 是"立即开始刷新并关机"。旧实现曾把它当开关暴露，注释保留了纠正过程（`const.py:48-52`、`api.py:466-488`）。
 
-另一条强约束：**写命令回 SUCCESS 不构成"命令有效"的证据**。`set_auto_contrast` 的注释明确区分"写通路 SUCCESS / 读通路 FAIL / 效果未可感知验证"三件事（`api.py:623-632`），`switch.py:196-198` 进一步承认"效果未可感知验证"。
+另一条强约束：**写命令回 SUCCESS 不构成"命令有效"的证据**。`set_auto_contrast` 的注释明确区分"写通路 SUCCESS / 读通路 FAIL / 效果未可感知验证"三件事（`api.py:623-632`）；因此已移除对应实体，仅保留工具用方法（`switch.py:28-50`、`api.py:617-626`）。
 
 ## 为什么要这样
 

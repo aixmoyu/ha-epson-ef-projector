@@ -2,9 +2,11 @@
 project: "ha-epson-ef-projector"
 type: module-design
 description: "entry-core 的内部设计：一个无状态装配函数（setup）+ 一个对称的拆卸函数（unload）+ 两组注册表治理函数（身份迁移 / 遗留清理）+ 三条配置流 + 两个服务 + 一个诊断导出。核心模型是 config entry 的生命周期状态机（含 v1→v2 版本迁移），关键不变量是『身份先解析、注册表先修好、平台最后转发』与『服务随条目计数装卸』。"
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 id: entry-core
 ---
+
+> 2026-12-04 事实修正（AGENTS.md §3.1）：同步 0.0.5 自动对比度实体移除及相关计数/引用；证据：`custom_components/epson_ef/switch.py:28-50`、`custom_components/epson_ef/__init__.py:162-171`、`custom_components/epson_ef/api.py:617-626`。本次未重生成整体架构。
 
 # 模块设计：entry-core（集成装配与生命周期）
 
@@ -87,7 +89,7 @@ graph TD
 
 - **关键实体 (Entities / Value Objects)**：
   - **`RuntimeContext`**（隐式，无类型）：`hass.data[DOMAIN][entry_id]` 的 5 键字典——`api`（EpsonApi 实例）、`coordinator`（Ef50Coordinator 实例）、`product`（`str | None`）、`base_id`（`str`，永不为空）、`serial`（`str | None`）（`__init__.py:195-201`）。
-  - **`DeviceIdentity`**（隐式，散落在三处）：HA Store 的 `{"serial": str}` 或 `{"identity": "host:port"}`（`__init__.py:56-76`）；实体 `unique_id` 的 `{base_id}-{suffix}` 形态（`sensor.py:44`、`number.py:90`、`switch.py:78`、`button.py:122`、`select.py:75`）；设备 `identifier = (DOMAIN, base_id)`（`media_player.py:89`）。
+  - **`DeviceIdentity`**（隐式，散落在三处）：HA Store 的 `{"serial": str}` 或 `{"identity": "host:port"}`（`__init__.py:56-76`）；实体 `unique_id` 的 `{base_id}-{suffix}` 形态（`sensor.py:44`、`number.py:90`、`switch.py:75`、`button.py:122`、`select.py:75`）；设备 `identifier = (DOMAIN, base_id)`（`media_player.py:89`）。
   - **`ConfigEntryData`**：`{host, port, name, poll_interval}` 四键（`config_flow.py:56-65`），外加 HA 管理的 `version=2`（`config_flow.py:26`）。
   - **`LegacyEntityTable`**：`dict[platform, tuple[suffix, ...]]`，当前 5 条（`__init__.py:146-150`）。
 
@@ -343,7 +345,7 @@ flowchart LR
     CFG -->|"poll_interval（options 优先）"| CO["Ef50Coordinator"]
     API["EpsonApi"] --> HD
     CO --> HD
-    HD -->|"7 平台读取 coordinator/base_id"| ENT["36 个实体"]
+    HD -->|"7 平台读取 coordinator/base_id"| ENT["35 个实体"]
     SVC["send_key / raw_request"] -->|"_resolve_api"| HD
     SVC -->|"result"| EV["epson_ef_response 事件"]
     HD -->|"只读快照"| DIAG["诊断下载"]

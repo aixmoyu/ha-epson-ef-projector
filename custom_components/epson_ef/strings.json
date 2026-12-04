@@ -147,9 +147,6 @@
       },
       "test_pattern": {
         "name": "测试图案"
-      },
-      "auto_contrast": {
-        "name": "自动对比度"
       }
     }
   }

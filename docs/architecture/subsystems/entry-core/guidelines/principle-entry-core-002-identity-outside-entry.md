@@ -3,10 +3,12 @@ project: "ha-epson-ef-projector"
 type: development-principle
 id: principle-entry-core-002
 description: "设备身份必须写在 config entry 之外（HA Store），因为身份是物理事实而 entry 是用户配置；写 entry 会经 update listener 触发 reload。身份优先级为 serial → 已钉死的 host:port → 当前 host:port，且一旦落库不再随地址变化。"
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 principle_category: 架构
 principle_scope: module
 ---
+
+> 2026-12-04 事实修正（AGENTS.md §3.1）：同步 0.0.5 自动对比度实体移除及相关计数/引用；证据：`custom_components/epson_ef/switch.py:28-50`、`custom_components/epson_ef/__init__.py:162-171`、`custom_components/epson_ef/api.py:617-626`。本次未重生成整体架构。
 
 # 身份存 Store，不存 config entry
 
@@ -33,7 +35,7 @@ Store.serial → 固件 CONFIG_GET_PJ_SNO(params="1") → Store.identity（钉�
 ## 适用范围
 
 - `custom_components/epson_ef/__init__.py:42-76`（身份解析）、`:79-163`（依赖身份的注册表治理）
-- 所有实体的 `unique_id`（`{base_id}-{后缀}`：`sensor.py:44`、`number.py:90`、`switch.py:78`、`button.py:122`、`select.py:75`）
+- 所有实体的 `unique_id`（`{base_id}-{后缀}`：`sensor.py:44`、`number.py:90`、`switch.py:75`、`button.py:122`、`select.py:75`）
 - 所有实体的 `DeviceInfo.identifiers`（`(DOMAIN, base_id)`：`media_player.py:89`、`sensor.py:46`、`number.py:93`）
 
 ## 规则

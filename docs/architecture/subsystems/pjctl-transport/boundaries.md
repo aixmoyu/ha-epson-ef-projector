@@ -6,9 +6,11 @@ type: boundaries
 
 description: "pjctl-transport 是整仓唯一的设备 I/O 边界：一个纯 aiohttp + stdlib 的异步客户端，负责 Digest-MD5 认证、`{id,size,params}` 请求封装、四类失败语义分类，以及 34 个固件命令的高层封装（含对焦闭环）。它只依赖 const.py 的协议契约常量，**不 import homeassistant**，因此可在无 HA 环境独立单元测试。它不负责轮询编排、实体投影、配置装配，也不决定参数的业务语义枚举。"
 
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 
 ---
+
+> 2026-12-04 事实修正（AGENTS.md §3.1）：同步 0.0.5 自动对比度实体移除及相关计数/引用；证据：`custom_components/epson_ef/switch.py:28-50`、`custom_components/epson_ef/__init__.py:162-171`、`custom_components/epson_ef/api.py:617-626`。本次未重生成整体架构。
 
 # 模块边界
 
@@ -55,7 +57,7 @@ graph LR
 |`entry-core`（`__init__.py`）|Direct（构造 + 首检 + 卸载）|`EpsonApi(host, port)`（`api.py:71-85`，调用点 `__init__.py:170`）；`get_product_name()`（`__init__.py:173`）；`get_serial_number()`（`__init__.py:60`）；`close()`（`__init__.py:175`, `:192`, `:219`）|
 |`entry-core`（`config_flow.py`）|Direct（配置期一次性探针）|`EpsonApi(...)` + `get_product_name()` + `close()`（`config_flow.py:38-44`, `:76-82`）|
 |`state-coordinator`|Direct（每轮轮询）|`probe_state()`（`coordinator.py:43`）；`get_raw(cmd, params)`（`coordinator.py:85`, `:93`, `:98`, `:102`）；`get_refresh_timer/get_focus_range/get_focus_position/get_product_name/get_standby_mode`（`coordinator.py:106-130`）|
-|`entity-platforms`|Direct（用户动作）|`request()` 直调（`button.py:128`, `select.py:107`, `switch.py:106`）；`set_standby_mode`（`select.py:157`）；`set_ambient_light`（`switch.py:173`）；`set_ambient_mode`（`select.py:157`）；`set_auto_contrast`（`switch.py:234`）；`set_test_pattern`（`switch.py:294`）；`set_light_output`（`number.py:126`）；`set_refresh_timer`（`number.py:213`）；`goto_focus`（`number.py:290`）；`set_color_gain`（`number.py:389`）；`set_ambient_brightness`（`number.py:452`）；`send_keyevent`（`media_player.py:141`）；`probe_state`/`wait_for_state`（`media_player.py:154`, `:167`）|
+|`entity-platforms`|Direct（用户动作）|`request()` 直调（`button.py:128`, `select.py:107`, `switch.py:103`）；`set_standby_mode`（`select.py:157`）；`set_ambient_light`（`switch.py:170`）；`set_ambient_mode`（`select.py:157`）；`set_test_pattern`（`switch.py:231`）；`set_light_output`（`number.py:126`）；`set_refresh_timer`（`number.py:213`）；`goto_focus`（`number.py:290`）；`set_color_gain`（`number.py:389`）；`set_ambient_brightness`（`number.py:452`）；`send_keyevent`（`media_player.py:141`）；`probe_state`/`wait_for_state`（`media_player.py:154`, `:167`）|
 |`services` 层|Direct（调试服务透传）|`request(command_id, params)`（`services.py:64`）；`send_keyevent`（`services.py:54`）|
 
 ## 下游依赖（Outbound / 我依赖谁）
@@ -70,7 +72,7 @@ graph LR
 
 ## 防腐层与协议转换 (Anti-Corruption Layer)
 
-- **外部系统隔离策略**：本模块本身就是整个集成的 ACL——固件的命令 ID、子索引参数、`size` 语义、`resultCode` 约定全部被吸收在 `EpsonApi` 内部，上游只看到有语义的方法名（`get_serial_number` / `set_ambient_brightness` / `goto_focus`）。反向也成立：模块不向上暴露固件的失败码细节，只暴露四个异常类型（`api.py:40-61`）。但**该隔离不完整**：`request()` 是公开方法且被平台层与服务层直接调用 4 处（`button.py:128`, `select.py:107`, `switch.py:106`, `services.py:64`；另有 `tools/` 探测脚本与测试直调），命令 ID 与参数串因此仍向上渗透。
+- **外部系统隔离策略**：本模块本身就是整个集成的 ACL——固件的命令 ID、子索引参数、`size` 语义、`resultCode` 约定全部被吸收在 `EpsonApi` 内部，上游只看到有语义的方法名（`get_serial_number` / `set_ambient_brightness` / `goto_focus`）。反向也成立：模块不向上暴露固件的失败码细节，只暴露四个异常类型（`api.py:40-61`）。但**该隔离不完整**：`request()` 是公开方法且被平台层与服务层直接调用 4 处（`button.py:128`, `select.py:107`, `switch.py:103`, `services.py:64`；另有 `tools/` 探测脚本与测试直调），命令 ID 与参数串因此仍向上渗透。
 - **DTO / 领域对象映射**：无显式 DTO 类；映射在方法体内以"原始响应串 → Python 原生类型"完成：`"191 2971"` → `(191, 2971)`（`api.py:265-275`），`"R G B"` → 三元组且要求恰好 3 token（`api.py:441-447`），`"min max"` → `(min, max)` 且要求恰好 2 token（`api.py:498-504`）。失败映射一律折叠为 `None`，语义是"当前电源态不可用"而非"值为空"。
 - **协议约定的单向依赖**：`size=token 数` 这一固件约定只在 `api.py:171` 一处实现，const.py 不重复定义；反之 `QC_ZOOM_STEP=104`、`FOCUS_TRAVEL_UNITS_PER_SEC=65.0` 这类"实测物理量"放在 const.py，由 api.py 消费（`api.py:597`, `:570`）——即 const 存事实常量、api 存协议逻辑。
 

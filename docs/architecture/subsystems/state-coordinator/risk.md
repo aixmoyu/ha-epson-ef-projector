@@ -2,8 +2,10 @@
 project: "ha-epson-ef-projector"
 type: risk
 description: state-coordinator 范围内的架构风险：故障域限定在 coordinator.py 的轮询编排与 const.py 的契约常量。核心风险面是「契约表宽度漂移导致全集成不可用」「慢轮时长超出轮询间隔造成积压」「待机期间状态整段冻结被误读」「乐观值被真值覆盖时机不透明」「死常量与硬编码造成双份事实」。跨模块级（单线程固件挂起、部署拓扑）见 architecture_views/risk.md，本文件不重复。
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 ---
+
+> 2026-12-04 事实修正（AGENTS.md §3.1）：同步 0.0.5 自动对比度实体移除及相关计数/引用；证据：`custom_components/epson_ef/switch.py:28-50`、`custom_components/epson_ef/__init__.py:162-171`、`custom_components/epson_ef/api.py:617-626`。本次未重生成整体架构。
 
 # 模块架构风险分析
 
@@ -32,8 +34,8 @@ base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
 |R-SC-11|本模块→下游|`api.py::probe_state` 的**返回值元组形状**|`probe_state` 返回 `(str, tuple[int,int]\|None)`（`api.py:222-223`）。`coordinator.py:43` 与 `:53` 直接 `state, light = ...` 与 `light_hours, light_extra = light`——若下游把 `light` 改成三元组或 `None` 语义变化，`:53` 立即 `ValueError`|每轮都执行 → 抛异常即全集成不可用（比 R-SC-01 更致命，因为不受 12 轮节流保护）|无显式契约测试；`tests/test_api.py` 覆盖 `probe_state` 但未见「元组宽度」断言|加 `tests/test_const_contract.py` 风格的 `probe_state` 返回形状断言；或让 `probe_state` 返回 dataclass/NamedTuple|
 |R-SC-12|本模块→下游|`api.py` 的**异常类型语义**|`coordinator.py:44-49` 三分支：`EpsonApiUnavailable`→UpdateFailed；`EpsonApiCommandFailed`→当待机；其余 `EpsonApiError`（含 `EpsonApiTimeout`）**未捕获** → 冒泡成未处理异常|`api.py:240-246` 已把 liveness 的 timeout 归一为 unavailable，但 `get_raw` 等内部对 timeout 的处理（`api.py:349-350` 捕获 `EpsonApiError` 返 None）与此不一致；若 `probe_state` 将来漏归一某个 timeout，会变成未捕获异常而非 UpdateFailed|`api.py:240-246` 的归一化 + `tests/test_regressions.py::UnreachableProjectorTests`|在 `coordinator.py:44` 把捕获面扩大到 `EpsonApiError`（除 CommandFailed 外一律 UpdateFailed）|
 |R-SC-13|本模块→下游|`api.py::get_raw` 的「失败返 None 不抛」约定|`coordinator.py` 全部慢段读取都依赖「None = 本状态下读不到」这一约定（9 处 `is not None` 守卫）|若某个 `get_*` 改为抛异常（如 `get_focus_range` 在 `api.py:495-504` 内部已捕获 ValueError 返 None，但外层 `get_raw` 才捕获 `EpsonApiError`），慢轮会在某条命令上整体中断，导致**该轮后半段的所有键都不刷新**|约定写在 `api.py:340-351` docstring|加一层「单条命令失败不影响后续」的 try/except（当前依赖的是 `get_raw` 内部已捕获，属隐式依赖）|
-|R-SC-14|上游→本模块|`entity-platforms` 对 `settings` 的**原地写**|`switch.py:109-110`、`select.py:110-111`、`number.py:129-130`、`:216-217`、`:297-298`、`number.py:392-393` 用 `coordinator.data["settings"].setdefault(...)` 直接改快照|本模块 `:117` 的 `dict()` 浅拷贝会把旧快照里的乐观值一并带入，故乐观值天然跨轮存活——这是**未被文档化的隐式协作**。若将来本模块改成深拷贝或重建快照，乐观值立即消失，用户会看到「写完弹回」|无契约声明，仅靠 `principle-global-005` 的文字约定|把「写乐观值」定义成本模块的公开方法（如 `coordinator.set_optimistic(key, value)`），而不是让实体直接改 dict|
-|R-SC-15|上游→本模块|`const.py` 4 张表的**第一列后缀**|该后缀同时是：`settings` 字典的键（`coordinator.py:95`）、`unique_id` 尾段（`switch.py:78`、`select.py:75`）、legacy 清理匹配依据（`__init__.py:146-150` 用 `f"{base_id}-{suffix}"`）|改后缀 = 同时改实体唯一 ID → **已有用户的实体变成新的、历史记录断裂**，且 legacy 清理表需同步|`tests/test_const_contract.py:127-142` 只校验解包点，不校验 ID 稳定性|在后缀旁加注释「改动会重命名实体」；或加 golden-file 测试锁定后缀集合|
+|R-SC-14|上游→本模块|`entity-platforms` 对 `settings` 的**原地写**|`switch.py:106-107`、`select.py:110-111`、`number.py:129-130`、`:216-217`、`:297-298`、`number.py:392-393` 用 `coordinator.data["settings"].setdefault(...)` 直接改快照|本模块 `:117` 的 `dict()` 浅拷贝会把旧快照里的乐观值一并带入，故乐观值天然跨轮存活——这是**未被文档化的隐式协作**。若将来本模块改成深拷贝或重建快照，乐观值立即消失，用户会看到「写完弹回」|无契约声明，仅靠 `principle-global-005` 的文字约定|把「写乐观值」定义成本模块的公开方法（如 `coordinator.set_optimistic(key, value)`），而不是让实体直接改 dict|
+|R-SC-15|上游→本模块|`const.py` 4 张表的**第一列后缀**|该后缀同时是：`settings` 字典的键（`coordinator.py:95`）、`unique_id` 尾段（`switch.py:75`、`select.py:75`）、legacy 清理匹配依据（`__init__.py:146-150` 用 `f"{base_id}-{suffix}"`）|改后缀 = 同时改实体唯一 ID → **已有用户的实体变成新的、历史记录断裂**，且 legacy 清理表需同步|`tests/test_const_contract.py:127-142` 只校验解包点，不校验 ID 稳定性|在后缀旁加注释「改动会重命名实体」；或加 golden-file 测试锁定后缀集合|
 
 ## 模块内性能瓶颈风险
 
@@ -49,7 +51,7 @@ base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
 |风险 ID|场景|一致性级别|当前保障|潜在问题|概率|影响|改进方案|
 |-|-|-|-|-|-|-|-|
 |C-SC-01|乐观写入后被真值覆盖的时机不透明|最终一致（弱）|`:117-119` 的 `dict(old)+update(new)`（settings）与 `:125-127`（diag）|用户改亮度 → 实体立即显示新值（`number.py:129-131`）→ 但 coordinator 快照里的真值要等**下一次慢轮**才更新（最长 12×15=180s）。这期间若恰有一次慢轮读到了**旧值**（设备还没生效），会把乐观值覆盖回旧值，用户看到「刚调的值自己跳回去」|中|用户困惑|写后立即 `async_request_refresh()`（已做，`number.py:133`）可缩短窗口；根本解是慢轮读到与乐观值冲突时以乐观值优先一个周期|
-|C-SC-02|`settings` 与 `diag` 对同一物理量的双份记录|弱一致|`diag["vmute"]` 与 `settings["vmute"]` 是**同一次命令结果**的两份拷贝（两条独立请求，`coordinator.py:65` 与 `const.py:64-65`）|两次读取不在同一时刻 → 若期间值变化，两个键会不一致。`media_player.py:122-127` 读 `diag["vmute"]`，而 `switch.py:91` 读 `settings["vmute"]`，同一设备状态在两处显示可能不同|中|UI 自相矛盾|合并读取（同 P-SC-03）|
+|C-SC-02|`settings` 与 `diag` 对同一物理量的双份记录|弱一致|`diag["vmute"]` 与 `settings["vmute"]` 是**同一次命令结果**的两份拷贝（两条独立请求，`coordinator.py:65` 与 `const.py:64-65`）|两次读取不在同一时刻 → 若期间值变化，两个键会不一致。`media_player.py:122-127` 读 `diag["vmute"]`，而 `switch.py:88` 读 `settings["vmute"]`，同一设备状态在两处显示可能不同|中|UI 自相矛盾|合并读取（同 P-SC-03）|
 |C-SC-03|`light_hours` 三元组与 `state` 的时序窗口|强一致（同轮）|`:52-56` 在 `probe_state` 返回后立即写入|`probe_state` 内部先判活性再判唤醒（`api.py:236-276`），两步之间设备可能已切换电源态 → 可能得到「state=on 但 light 失败」的组合。代码用 `if light:`（`:52`）处理，此时 `state` 仍为 `"on"` 但无灯时|低|`light_hours` 缺失一轮，由 carry-forward 补齐|可接受|
 |C-SC-04|`state` 不结转 vs 其他键结转的不对称|弱一致|`:51` 无条件覆盖；`:135-153` 六条结转|若一次 `probe_state` 因瞬态返回错误态（`api.py:260-264` 的验证重试已部分缓解），`state` 立即反映错误值而其他键保留旧值 → 快照内部出现「电源态与设置值不属于同一时刻」。这是**设计上的取舍**（电源态必须新），但未在任何文档中显式声明|低|短暂误判|在快照里加 `state_measured_at`，让消费方可判断|
 

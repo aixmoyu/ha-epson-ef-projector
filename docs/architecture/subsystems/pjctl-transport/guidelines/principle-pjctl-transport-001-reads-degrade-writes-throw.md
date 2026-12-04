@@ -8,7 +8,7 @@ id: principle-pjctl-transport-001-reads-degrade-writes-throw
 
 description: "传输层的读方法与写方法遵循有意不对称的失败契约：读（`get_*`）在命令于当前电源态不可用时返回 None，绝不抛错；写（`set_*`/`send_*`/`geometry_*`）失败必须上抛。这条不对称是整个集成降级逻辑（carry-forward、乐观状态、错误提示）成立的前提。"
 
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 
 principle_scope: module
 
@@ -16,13 +16,15 @@ principle_category: 工程
 
 ---
 
+> 2026-12-04 事实修正（AGENTS.md §3.1）：同步 0.0.5 自动对比度实体移除及相关计数/引用；证据：`custom_components/epson_ef/switch.py:28-50`、`custom_components/epson_ef/__init__.py:162-171`、`custom_components/epson_ef/api.py:617-626`。本次未重生成整体架构。
+
 # 读降级为 None、写上抛（不对称失败契约）
 
 ## 原则详细描述
 
 `EpsonApi` 的 14 个 `get_*` 读方法中有 13 个（`get_light_time` 例外，见下）用同一段骨架：调用 `request()`，捕获 `EpsonApiError`，返回 `None` 而不是让异常穿透（`api.py:295-315`、`:340-351`、`:353-378`、`:432-448`、`:466-514`、`:634-656`）。语义不是"值为空"，而是**"该命令在当前电源态下不可用"**——这是投影仪固件的常态：同一个 `CONFIG_GET_*` 在唤醒时返回数值、在普通待机返回 FAIL、在深待机干脆挂断连接。
 
-写方法则相反：`set_standby_mode`（`api.py:324-325`）、`set_light_output`（`:376-378`）、`set_picture_preference`（`:384-385`）、`set_ambient_light`（`:387-398`）、`set_ambient_brightness`（`:400-409`）、`set_ambient_mode`（`:411-418`）、`set_test_pattern`（`:420-430`）、`set_color_gain`（`:449-460`）、`set_refresh_timer`（`:481-488`）、`set_auto_contrast`（`:623-632`）、`send_keyevent`（`:327-328`）、`geometry_*`（`:590-618`）、`focus_*`（`:516-542`）**全部不捕获异常**，让 `EpsonApiUnavailable`/`EpsonApiCommandFailed`/`EpsonApiTimeout` 直达平台层，由平台层翻译成 `HomeAssistantError`（如 `number.py:290-295`、`switch.py:172-177`、`number.py:126-128`）。
+写方法则相反：`set_standby_mode`（`api.py:324-325`）、`set_light_output`（`:376-378`）、`set_picture_preference`（`:384-385`）、`set_ambient_light`（`:387-398`）、`set_ambient_brightness`（`:400-409`）、`set_ambient_mode`（`:411-418`）、`set_test_pattern`（`:420-430`）、`set_color_gain`（`:449-460`）、`set_refresh_timer`（`:481-488`）、`set_auto_contrast`（`:623-632`）、`send_keyevent`（`:327-328`）、`geometry_*`（`:590-618`）、`focus_*`（`:516-542`）**全部不捕获异常**，让 `EpsonApiUnavailable`/`EpsonApiCommandFailed`/`EpsonApiTimeout` 直达平台层，由平台层翻译成 `HomeAssistantError`（如 `number.py:290-295`、`switch.py:169-174`、`number.py:126-128`）。
 
 唯一被有意排除在读契约之外的是 `get_light_time`：它在待机时抛 `EpsonApiCommandFailed`（`api.py:330-338`），因为"灯时读不到"必须与"灯时为 0 小时"区分开，否则新机（真实 0 小时）会被误判为不可读。
 

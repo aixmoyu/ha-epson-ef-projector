@@ -3,16 +3,18 @@ project: "ha-epson-ef-projector"
 type: development-principle
 id: principle-global-004
 description: "实体装配必须由 const.py 的声明式元组表驱动（而不是每个实体手写一遍命令名），且每张表必须配一条 AST 契约测试，锁死『表的元组宽度 == 所有消费者的解包宽度』。"
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 principle_category: 工程
 principle_scope: global
 ---
+
+> 2026-12-04 事实修正（AGENTS.md §3.1）：同步 0.0.5 自动对比度实体移除及相关计数/引用；证据：`custom_components/epson_ef/switch.py:28-50`、`custom_components/epson_ef/__init__.py:162-171`、`custom_components/epson_ef/api.py:617-626`。本次未重生成整体架构。
 
 # 表驱动实体装配 + 宽度契约测试成对出现
 
 ## 原则详细描述
 
-本项目有 36 个实体，其中 10 个按钮、11 个开关、4 个选择器、7 个 number 全部由**元组表**生成，而不是逐个手写类：
+本项目有 35 个实体，其中 10 个按钮、10 个开关、4 个选择器、7 个 number 全部由**元组表**生成，而不是逐个手写类：
 
 | 表 | 位置 | 形状 | 消费者 |
 |-|-|-|-|

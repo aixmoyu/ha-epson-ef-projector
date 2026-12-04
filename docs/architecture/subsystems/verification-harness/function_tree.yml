@@ -1,5 +1,6 @@
+# 2026-12-04 事实修正：移除自动对比度实体节点，校正受影响的计数与引用；证据见 switch.py:28-50、__init__.py:162-171、api.py:617-626。
 # 模块: verification-harness —— 验证与现场分析设施（tests/ + tools/ + CI 门禁）
-# base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+# base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 # project: "ha-epson-ef-projector"
 #
 # 本模块不是运行时域：它不参与 HA 集成加载，只在"开发者在场"时运行。
@@ -15,7 +16,7 @@
   - id: '10'
     type: directory
     name: 离线验证域
-    description: 秒级可重复、不接触真实设备的验证能力。全部落在 tests/ 4 个文件、1 218 行、73 个用例上（`wc -l tests/*.py` 实测），通过伪包注入 + AST 静态解析绕开 HA。
+    description: 秒级可重复、不接触真实设备的验证能力。全部落在 tests/ 4 个文件、1 296 行、73 个用例上（`wc -l tests/*.py` 实测），通过伪包注入 + AST 静态解析绕开 HA。
     children:
     - id: '101'
       type: function
@@ -251,7 +252,7 @@
       - id: '10612'
         type: function_spec
         name: 拦住的事故
-        description: 3.10.0 发布前 `WRITABLE_SELECTS` 从 5 元组扩到 6 元组（新增 options），`select.py` 同步改了但 `coordinator.py` 漏改；待机时该分支不执行，静态检查与既有单测都没覆盖解包点，真机开机后每次诊断轮询抛 ValueError，36 个实体全部 unavailable（`tests/test_const_contract.py:1-9`）。
+        description: 3.10.0 发布前 `WRITABLE_SELECTS` 从 5 元组扩到 6 元组（新增 options），`select.py` 同步改了但 `coordinator.py` 漏改；待机时该分支不执行，静态检查与既有单测都没覆盖解包点，真机开机后每次诊断轮询抛 ValueError，35 个实体全部 unavailable（`tests/test_const_contract.py:1-9`）。
     - id: '107'
       type: function
       name: 拦截未定义名字
@@ -388,8 +389,8 @@
       - id: '30102'
         type: function_point
         name: 离线单元测试
-        description: `python -m unittest discover -s tests -v`——与本地 `discover` 完全等价，实测 Ran 73 tests OK；这是唯一能覆盖 pytest 直跑缺陷（`unittest.main()` 位置错误）的执行方式。
-        spec: "实测 73 tests / OK / rc=0"
+        description: `python -m unittest discover -s tests -v`——与本地 `discover` 完全等价，实测 Ran 76 tests OK；这是唯一能覆盖 pytest 直跑缺陷（`unittest.main()` 位置错误）的执行方式。
+        spec: "实测 76 tests / OK / rc=0"
         input: tests/ 4 文件
         process: unittest discover 导入全部 4 模块
         output: 通过/失败

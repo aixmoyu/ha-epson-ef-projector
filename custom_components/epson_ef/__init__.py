@@ -157,13 +157,15 @@ def _async_remove_legacy_entities(
       ``geometry_reset``) were removed as well: their own comments only
       described what they were supposed to do, never what a device actually
       did, and several of them rewrite calibration or geometry state.
+    - ``setting-auto_contrast`` was removed: write acknowledgement was
+      verified, but its visible effect was not, and there is no read-back.
     """
     registry = er.async_get(hass)
     # unique_id 后缀 → 该后缀所属的平台。suffix 拼在 base_id 后面组成完整
     # unique_id;历史上还存在 host:port 形式的老 identity,两种都清。
     legacy: dict[str, tuple[str, ...]] = {
         "sensor": ("standby_mode", "serial", "light_output"),
-        "switch": ("setting-refresh",),
+        "switch": ("setting-refresh", "setting-auto_contrast"),
         "select": (
             "standby_mode",
             "setting-color_temp",

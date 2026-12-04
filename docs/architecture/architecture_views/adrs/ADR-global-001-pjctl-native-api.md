@@ -3,7 +3,7 @@ project: "ha-epson-ef-projector"
 type: adr
 id: ADR-global-001
 description: "放弃 ADB 与 PJLink/ESC-VP21 路线，改用投影仪固件自带的 pjctl HTTP API（8080，Digest 认证）作为唯一控制通道；配置条目因此从 v1(ADB) 迁移到 v2(native)，且不再要求用户开启任何调试选项。"
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 status: accepted
 title: "选择固件原生 pjctl HTTP API 作为唯一控制通道"
 date: 2026-11-07

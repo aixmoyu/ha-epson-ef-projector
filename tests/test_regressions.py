@@ -12,6 +12,8 @@
 from __future__ import annotations
 
 import ast
+import json
+import logging
 import pathlib
 import sys
 import types
@@ -268,6 +270,82 @@ class RemovedUnverifiedEntityTests(unittest.TestCase):
         )
         self.assertFalse(hasattr(const, "standby_option_to_raw"))
         self.assertFalse(hasattr(const, "standby_raw_to_option"))
+
+
+def _load_function(filename, name, namespace):
+    """执行真实函数体,跳过 HA 导入,并延后解析 HA 类型注解。"""
+    tree = ast.parse((_PKG_DIR / filename).read_text(encoding="utf-8"))
+    function = next(node for node in tree.body if getattr(node, "name", None) == name)
+    module = ast.parse("from __future__ import annotations\n")
+    module.body.append(function)
+    exec(compile(module, filename, "exec"), namespace)
+    return namespace[name]
+
+
+class AutoContrastRemovalTests(unittest.IsolatedAsyncioTestCase):
+    """HACS 审查要求移除未确认效果的开关,并清理升级残留。"""
+
+    async def test_switch_setup_only_adds_supported_entities(self):
+        setup = _load_function("switch.py", "async_setup_entry", {
+            "DOMAIN": const.DOMAIN,
+            "WRITABLE_SWITCHES": const.WRITABLE_SWITCHES,
+            "AMBIENT_LIGHT_SWITCHES": const.AMBIENT_LIGHT_SWITCHES,
+            "Ef50ConfigSwitch": lambda *args: args[3],
+            "Ef50AmbientLightSwitch": lambda *args: args[3],
+            "Ef50TestPatternSwitch": lambda *args: "test_pattern",
+        })
+        entities = []
+        hass = types.SimpleNamespace(data={const.DOMAIN: {
+            "entry": {"coordinator": object(), "base_id": "serial"},
+        }})
+        await setup(hass, types.SimpleNamespace(entry_id="entry"), entities.extend)
+        self.assertEqual(len(entities), 10)
+        self.assertEqual(set(entities), {
+            "auto_correction", "auto_fit_wall_color", "movement_sensor",
+            "smart_eye_protection", "startup_correction", "vmute",
+            "ambient_light", "welcome_light", "touch_sensor_light", "test_pattern",
+        })
+
+    async def test_auto_contrast_entity_and_translations_are_removed(self):
+        tree = ast.parse((_PKG_DIR / "switch.py").read_text(encoding="utf-8"))
+        self.assertNotIn("Ef50AutoContrastSwitch", {
+            node.name for node in tree.body if isinstance(node, ast.ClassDef)
+        })
+        for path in ("strings.json", "translations/en.json", "translations/zh-Hans.json"):
+            with self.subTest(path=path):
+                strings = json.loads((_PKG_DIR / path).read_text(encoding="utf-8"))
+                self.assertNotIn("auto_contrast", strings["entity"]["switch"])
+                self.assertIn("dynamic_contrast", strings["entity"]["select"])
+
+    async def test_cleanup_removes_both_identities_only_for_target_entry(self):
+        removed = []
+        registry = types.SimpleNamespace(async_remove=removed.append)
+        entries = [
+            types.SimpleNamespace(entity_id="switch.serial", domain="switch",
+                                  unique_id="serial-setting-auto_contrast", entry_id="entry"),
+            types.SimpleNamespace(entity_id="switch.host", domain="switch",
+                                  unique_id="203.0.113.1:8080-setting-auto_contrast", entry_id="entry"),
+            types.SimpleNamespace(entity_id="switch.ambient", domain="switch",
+                                  unique_id="serial-setting-ambient_light", entry_id="entry"),
+            types.SimpleNamespace(entity_id="switch.other_device", domain="switch",
+                                  unique_id="other-setting-auto_contrast", entry_id="entry"),
+            types.SimpleNamespace(entity_id="switch.other_entry", domain="switch",
+                                  unique_id="serial-setting-auto_contrast", entry_id="other"),
+            types.SimpleNamespace(entity_id="select.same_suffix", domain="select",
+                                  unique_id="serial-setting-auto_contrast", entry_id="entry"),
+        ]
+        cleanup = _load_function("__init__.py", "_async_remove_legacy_entities", {
+            "er": types.SimpleNamespace(
+                async_get=lambda hass: registry,
+                async_entries_for_config_entry=lambda registry, entry_id: [
+                    entry for entry in entries if entry.entry_id == entry_id
+                ],
+            ),
+            "_LOGGER": logging.getLogger(__name__),
+        })
+        cleanup(object(), types.SimpleNamespace(entry_id="entry"),
+                "serial", "203.0.113.1", 8080)
+        self.assertEqual(removed, ["switch.serial", "switch.host"])
 
 
 class DiagnosticsRedactionTests(unittest.TestCase):

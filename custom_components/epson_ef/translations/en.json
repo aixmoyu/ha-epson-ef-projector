@@ -147,9 +147,6 @@
       },
       "test_pattern": {
         "name": "Test pattern"
-      },
-      "auto_contrast": {
-        "name": "Auto contrast"
       }
     }
   }

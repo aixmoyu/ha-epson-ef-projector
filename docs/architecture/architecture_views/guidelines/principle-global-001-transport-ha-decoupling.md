@@ -3,10 +3,12 @@ project: "ha-epson-ef-projector"
 type: development-principle
 id: principle-global-001
 description: "协议传输层（api.py）必须保持零 Home Assistant 依赖：只用 aiohttp + stdlib，从而让协议编解码与错误分类能在没有 HA 运行时的环境里被离线单测与 tools/ 脚本直接复用。"
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 principle_category: 架构
 principle_scope: global
 ---
+
+> 2026-12-04 事实修正（AGENTS.md §3.1）：同步 0.0.5 自动对比度实体移除及相关计数/引用；证据：`custom_components/epson_ef/switch.py:28-50`、`custom_components/epson_ef/__init__.py:162-171`、`custom_components/epson_ef/api.py:617-626`。本次未重生成整体架构。
 
 # 传输层与 HA 运行时解耦
 
@@ -19,7 +21,7 @@ principle_scope: global
 
 实测其 import 面只有 stdlib（`asyncio/hashlib/logging/random/re/typing`，`custom_components/epson_ef/api.py:7-12`）＋ `aiohttp`（`:14`）＋包内 `const`（`:16`）。所有 HA 概念（`ConfigEntry`、`DataUpdateCoordinator`、`HomeAssistantError`）都被关在 `coordinator.py` 与各平台文件里。
 
-配套后果是三层收益同时成立：单测不需 HA（`tests/test_api.py` 全程不 import homeassistant，实测 73 用例通过）；`tools/` 的脚本用 `importlib` 直载 `api.py` 做真机验证；协议修复可以在秒级回归而不必起 HA。
+配套后果是三层收益同时成立：单测不需 HA（`tests/test_api.py` 全程不 import homeassistant，实测 76 用例通过）；`tools/` 的脚本用 `importlib` 直载 `api.py` 做真机验证；协议修复可以在秒级回归而不必起 HA。
 
 ## 为什么要这样
 
@@ -50,5 +52,5 @@ principle_scope: global
 
 - [ ] `grep -n "homeassistant" custom_components/epson_ef/api.py` 无命中。
 - [ ] 新增命令方法的返回值可被不依赖 HA 的单测断言（无 HA 对象入参）。
-- [ ] `python3 -m pytest tests/ -q` 仍全绿（当前基线 73 passed）。
+- [ ] `python3 -m pytest tests/ -q` 仍全绿（当前基线 76 passed）。
 - [ ] 若新增异常类型，是否属于 `EpsonApiError` 家族、并在平台层有对应的用户语义转换？

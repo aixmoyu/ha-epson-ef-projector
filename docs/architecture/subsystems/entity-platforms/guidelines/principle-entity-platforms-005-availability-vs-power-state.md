@@ -3,10 +3,12 @@ project: "ha-epson-ef-projector"
 type: development-principle
 id: principle-entity-platforms-005
 description: available 只能表达"该实体的数据源当前是否可信"，不能用 coordinator.last_update_success 冒充"设备是否唤醒"。待机时 HTTP 仍可达、last_update_success 为 True，因此照抄基类语义的 7 处覆写对"仅唤醒可读"的读数（对焦/亮度/增益）不做任何屏蔽；并且只有 connectivity 与 button 两处"恒 True"是有意例外，必须保留注释说明理由。
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 principle_category: 架构
 principle_scope: module
 ---
+
+> 2026-12-04 事实修正（AGENTS.md §3.1）：同步 0.0.5 自动对比度实体移除及相关计数/引用；证据：`custom_components/epson_ef/switch.py:28-50`、`custom_components/epson_ef/__init__.py:162-171`、`custom_components/epson_ef/api.py:617-626`。本次未重生成整体架构。
 
 # available 表达数据可信度，不表达电源状态
 
@@ -23,7 +25,7 @@ principle_scope: module
 
 **B 类：与基类等价（7 处，冗余）**
 
-`media_player.py:95-97`、`number.py:257-260`（对焦）、`number.py:347-349`（色彩增益）、`select.py:88-90`、`select.py:138-140`、`switch.py:86-88`、`sensor.py:52-54` 全部写 `return self.coordinator.last_update_success` —— 与基类实现相比，只少了 `and super().available` 一项（该项默认 True）。
+`media_player.py:95-97`、`number.py:257-260`（对焦）、`number.py:347-349`（色彩增益）、`select.py:88-90`、`select.py:138-140`、`switch.py:83-85`、`sensor.py:52-54` 全部写 `return self.coordinator.last_update_success` —— 与基类实现相比，只少了 `and super().available` 一项（该项默认 True）。
 
 其中 `number.py:258-260` 的注释是**误导性的**：
 
@@ -46,7 +48,7 @@ def available(self) -> bool:
 
 ## 适用范围
 
-- 全部 36 个实体的 `available` 实现。
+- 全部 35 个实体的 `available` 实现。
 - 特别针对"仅唤醒可读"的项：`number.focus_position`、`number.light_output`、`number.color_gain_*`、`sensor.light_hours`、`sensor.distance`。
 - 恒 True 的两个例外（connectivity / button）**适用但不得修改**，改动需先反驳其注释中的理由。
 

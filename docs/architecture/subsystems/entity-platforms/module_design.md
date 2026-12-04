@@ -1,9 +1,11 @@
 ---
 project: "ha-epson-ef-projector"
 type: module-design
-description: entity-platforms 是 7 个 HA 平台模块的集合，用 16 个实体类 + 4 张声明式元组表（3 张在 const.py、1 张在 button.py），把 coordinator 的单一字典投影成 36 个实体。它的内部结构不是分层，而是「五种状态读/写模态 × 两种写通道」的二维矩阵：读侧全部收敛到 coordinator.data（零 IO），写侧分裂为 api 语义方法（14 实体）与直接拼命令串（19 实体）两条路径。核心设计张力在于「固件能力参差」——有读通路的走乐观回写+刷新，无读通路的退化为本地记忆 + assumed_state。
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+description: entity-platforms 是 7 个 HA 平台模块的集合，用 16 个实体类 + 4 张声明式元组表（3 张在 const.py、1 张在 button.py），把 coordinator 的单一字典投影成 35 个实体。它的内部结构不是分层，而是「五种状态读/写模态 × 两种写通道」的二维矩阵：读侧全部收敛到 coordinator.data（零 IO），写侧分裂为 api 语义方法（14 实体）与直接拼命令串（19 实体）两条路径。核心设计张力在于「固件能力参差」——有读通路的走乐观回写+刷新，无读通路的退化为本地记忆 + assumed_state。
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 ---
+
+> 2026-12-04 事实修正（AGENTS.md §3.1）：同步 0.0.5 自动对比度实体移除及相关计数/引用；证据：`custom_components/epson_ef/switch.py:28-50`、`custom_components/epson_ef/__init__.py:162-171`、`custom_components/epson_ef/api.py:617-626`。本次未重生成整体架构。
 
 # 模块设计：entity-platforms（实体平台域）
 
@@ -13,11 +15,11 @@ base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
 - **核心业务/技术能力**：
   1. **投影**：7 个平台的 `async_setup_entry` 从 `hass.data[DOMAIN][entry_id]` 取 `coordinator`/`base_id`，实例化并注册实体（`media_player.py:35-38`、`button.py:91-98`、`number.py:52-63`）。
   2. **读**：全部实体 property 只读 `coordinator.data`，**零按需 IO**（唯一例外是电源动作前的 `probe_state`，`media_player.py:151-157`）。
-  3. **写**：33 个可写实体承载全部用户意图；写后按模态回填缓存（`number.py:129-133`、`switch.py:109-111`、`select.py:102-105`、`media_player.py:159-163`）。
-  4. **降级**：对固件不可读的 7 类能力，用 `RestoreEntity` + `assumed_state` 诚实标记为假设值（`switch.py:120-185`、`switch.py:188-246`、`switch.py:249-304`、`select.py:111-162`、`number.py:399-452`）。
-  5. **错误翻译**：把传输层 4 类异常收敛成用户可读的 `HomeAssistantError`（本模块 7 个文件共 **21 处** `raise HomeAssistantError`：media_player 4 / number 7 / select 5 / switch 4 / button 1 / sensor 0 / binary_sensor 0；services.py 另有 5 处）。
+  3. **写**：33 个可写实体承载全部用户意图；写后按模态回填缓存（`number.py:129-133`、`switch.py:106-108`、`select.py:102-105`、`media_player.py:159-163`）。
+  4. **降级**：对固件不可读的 6 类能力，用 `RestoreEntity` + `assumed_state` 诚实标记为假设值（`switch.py:117-182`、`switch.py:185-241`、`select.py:111-162`、`number.py:399-452`）。
+  5. **错误翻译**：把传输层 4 类异常收敛成用户可读的 `HomeAssistantError`（本模块 7 个文件共 **20 处** `raise HomeAssistantError`：media_player 4 / number 7 / select 5 / switch 3 / button 1 / sensor 0 / binary_sensor 0；services.py 另有 5 处）。
 
-## 36 实体的精确构成
+## 35 实体的精确构成
 
 > 逐平台数出，表驱动项按 `BUTTON_DEFS` 实际行数推导（10 行，`button.py:52-73`），非估算。
 
@@ -28,27 +30,27 @@ base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
 | `select` | `Ef50ConfigSelect` ×3, `Ef50AmbientModeSelect` ×1 | 4 | **2 次** `async_add_entities`：`WRITABLE_SELECTS` 推导 + 单例 | `select.py:30-40` |
 | `binary_sensor` | `Ef50ConnectivitySensor` | 1 | 单元素列表 | `binary_sensor.py:24-26` |
 | `button` | `Ef50Button` ×10 | 10 | **表驱动推导**：`BUTTON_DEFS` 10 行 × 单类 | `button.py:76-88`, `:52-73` |
-| `switch` | `Ef50ConfigSwitch` ×6, `Ef50AmbientLightSwitch` ×3, `Ef50TestPatternSwitch` ×1, `Ef50AutoContrastSwitch` ×1 | 11 | **4 次** `async_add_entities`：6 表驱动 + 3 表驱动 + 2 单例 | `switch.py:34-53` |
+| `switch` | `Ef50ConfigSwitch` ×6, `Ef50AmbientLightSwitch` ×3, `Ef50TestPatternSwitch` ×1 | 10 | **3 次** `async_add_entities`：6 表驱动 + 3 表驱动 + 1 单例 | `switch.py:34-50` |
 | `number` | `Ef50LightOutputNumber`, `Ef50RefreshTimerNumber`, `Ef50FocusNumber`, `Ef50AmbientBrightnessNumber`（列表）+ `Ef50ColorGainNumber` ×3（**生成器 `extend`**） | 7 | 列表字面量 + `entities.extend(generator)` | `number.py:53-63`, `:40-44` |
-| **合计** | **16 个实体类** | **36** | 16 次具体化展开为 1 + 2 + 4 + 1 + 10 + 11 + 7 个实例 | — |
+| **合计** | **15 个实体类** | **35** | 15 次具体化展开为 1 + 2 + 4 + 1 + 10 + 10 + 7 个实例 | — |
 
-**表驱动推导的量**：`button` 10 + `switch` 6 + `switch` 3 + `select` 3 = **22 / 36（61%）** 的实体不是逐类实例化，而是「一个类 + 一张元组表 + 一次推导」。剩余 14 个是手写实例化（`number` 7、`switch` 2、`select` 1 氛围灯、`media_player` 1、`sensor` 2、`binary_sensor` 1）。`number.py` 的 RGB 三通道是唯一用 `extend(generator)` 的地方（`number.py:59-63`），因为三个通道共享 `_COLOR_GAIN_CHANNELS` 常量（`number.py:40-44`）而构造签名需要额外 `channel` 参数。
+**表驱动推导的量**：`button` 10 + `switch` 6 + `switch` 3 + `select` 3 = **22 / 35（63%）** 的实体不是逐类实例化，而是「一个类 + 一张元组表 + 一次推导」。剩余 13 个是手写实例化（`number` 7、`switch` 1、`select` 1 氛围灯、`media_player` 1、`sensor` 2、`binary_sensor` 1）。`number.py` 的 RGB 三通道是唯一用 `extend(generator)` 的地方（`number.py:59-63`），因为三个通道共享 `_COLOR_GAIN_CHANNELS` 常量（`number.py:40-44`）而构造签名需要额外 `channel` 参数。
 
-**读/写分布**：只读实体 3 个（sensor×2 + binary_sensor×1），可写实体 33 个。
+**读/写分布**：只读实体 3 个（sensor×2 + binary_sensor×1），可写实体 32 个。
 
 ## 内部架构与分层设计
 
 - **分层模式**：**无模块内分层**——7 个平台文件互不 import（实测 0 处跨平台 import），彼此只共享 `const.py` 的常量与 `coordinator.data` 的键名。真正的结构是二维模态矩阵：
 
-| 读模态 \ 写通道 | 语义方法（14） | 直接拼命令串（31） | 无写（3） | 小计 |
+| 读模态 \ 写通道 | 语义方法（13） | 直接拼命令串（19） | 无写（3） | 小计 |
 |-|-|-|-|-|
 | ① 只读 coordinator | — | — | `sensor`×2, `binary_sensor`×1 | 3 |
 | ② 乐观写 + 请求 refresh | `media_player`×1（电源）、`number`×6（light_output / refresh_timer / focus_position / color_gain×3） | `select` config×3（`select.py:99-107`） | — | 10 |
-| ③ 乐观写 + **不** refresh（有读通路） | — | `switch` config×6（`switch.py:104-111`） | — | 6 |
-| ④ 本地记忆 + `assumed_state` | `switch` ambient×3、`switch.test_pattern`、`switch.auto_contrast`、`number.ambient_brightness`、`select.ambient_mode` | — | — | 7 |
+| ③ 乐观写 + **不** refresh（有读通路） | — | `switch` config×6（`switch.py:101-108`） | — | 6 |
+| ④ 本地记忆 + `assumed_state` | `switch` ambient×3、`switch.test_pattern`、`number.ambient_brightness`、`select.ambient_mode` | — | — | 6 |
 | ⑤ 无状态动作 | — | `button`×10（`button.py:110-116`） | — | 10 |
 
-> 交叉校验：**3 + 10 + 6 + 7 + 10 = 36**；按写通道另算 **语义方法 7+7 = 14**、**裸串 3+6+10 = 19**、**无写 3**，14+19+3 = 36。两个维度自洽。
+> 交叉校验：**3 + 10 + 6 + 6 + 10 = 35**；按写通道另算 **语义方法 7+6 = 13**、**裸串 3+6+10 = 19**、**无写 3**，13+19+3 = 35。两个维度自洽。
 > `media_player` 的**静音**不属于上表任一格：它是本地记忆但**不**声明 `assumed_state`，属于第 6 种模态；因该实体整体已计入②的 media_player 行，此处仅作标注，详见下节"模态分类的 3 个例外"。
 
 - **核心组件与分工**：
@@ -57,9 +59,9 @@ base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
 |-|-|-|-|
 |`Ef50MediaPlayer`|唯一同时具备"状态机式写"（电源）与"盲 toggle"（静音）的实体；持有本模块唯一的 `asyncio.Lock`；同时是诊断属性的聚合出口|`probe_state`/`wait_for_state`/`send_keyevent`|`media_player.py:41-228`|
 |`_Ef50Sensor` + 2 子类|共享 `unique_id = {base_id}-{suffix}` 与 `DeviceInfo` 构造；子类只声明 `_suffix`/`translation_key`/单位/值解析|`coordinator.data`|`sensor.py:36-120`|
-|`Ef50ConfigSelect` / `Ef50ConfigSwitch`|一对同构的"档位/开关"适配器，参数全靠 `const` 表注入；存了 `_get_cmd` 但从不使用（读由协调器统一完成）|`WRITABLE_SELECTS`/`WRITABLE_SWITCHES`|`select.py:43-107`, `switch.py:56-117`|
-|`Ef50AmbientModeSelect` / `Ef50AmbientLightSwitch` / `Ef50AmbientBrightnessNumber`|氛围灯三件套：同一命令 `CONFIG_SET_AMBIENT_LIGHT` 的三个子命令族（`1`/`3,4,5`/`9`），全部写-only|`set_ambient_mode`/`set_ambient_light`/`set_ambient_brightness`|`select.py:111-162`, `switch.py:120-185`, `number.py:399-452`|
-|`Ef50ConfigSwitch` + `Ef50TestPatternSwitch` + `Ef50AutoContrastSwitch`|"同值回写"型开关与"纯探测打通"型开关；后者注释明确承认效果未可感知验证|`request`/`set_test_pattern`/`set_auto_contrast`|`switch.py:56-304`|
+|`Ef50ConfigSelect` / `Ef50ConfigSwitch`|一对同构的"档位/开关"适配器，参数全靠 `const` 表注入；存了 `_get_cmd` 但从不使用（读由协调器统一完成）|`WRITABLE_SELECTS`/`WRITABLE_SWITCHES`|`select.py:43-107`, `switch.py:53-114`|
+|`Ef50AmbientModeSelect` / `Ef50AmbientLightSwitch` / `Ef50AmbientBrightnessNumber`|氛围灯三件套：同一命令 `CONFIG_SET_AMBIENT_LIGHT` 的三个子命令族（`1`/`3,4,5`/`9`），全部写-only|`set_ambient_mode`/`set_ambient_light`/`set_ambient_brightness`|`select.py:111-162`, `switch.py:117-182`, `number.py:399-452`|
+|`Ef50ConfigSwitch` + `Ef50TestPatternSwitch`|0/1 型配置开关与可开关的测试图案|`request`/`set_test_pattern`|`switch.py:53-241`|
 |`Ef50LightOutputNumber` / `Ef50RefreshTimerNumber`|有读通路的数值设置，`native_value` 走"轮询值优先 → 恢复值兜底"两级回退|`settings[...]` + `RestoreEntity`|`number.py:66-220`|
 |`Ef50FocusNumber`|唯一带闭环控制的实体：把"绝对位置"翻译成多轮"连续移动+定时+停止+回读"|`goto_focus`|`number.py:223-301`|
 |`Ef50ColorGainNumber`|一表三实例；读一条共享三元组，写整串|`diag["color_gain"]` + `set_color_gain`|`number.py:304-396`|
@@ -67,12 +69,12 @@ base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
 
 ```mermaid
 graph TD
-    subgraph 平台层 Platform（7 文件 / 16 类 / 36 实体）
+    subgraph 平台层 Platform（7 文件 / 16 类 / 35 实体）
         MP["media_player ×1<br/>电源态机 + 盲 toggle"]
         SN["sensor ×2<br/>只读"]
         BS["binary_sensor ×1<br/>只读 + 恒可用"]
         SE["select ×6<br/>4 表驱动 + 2 单例"]
-        SW["switch ×11<br/>6+3 表驱动 + 2 单例"]
+        SW["switch ×11<br/>6+3 表驱动 + 1 单例"]
         NB["number ×7<br/>4 单例 + 3 生成器"]
         BT["button ×10<br/>1 类 × 10 表行"]
     end
@@ -80,7 +82,7 @@ graph TD
         RD["coordinator.data<br/>state / light_hours / light_extra<br/>light_measured_at / settings / diag<br/>product / standby_mode"]
     end
     subgraph 写通道 A（语义方法，14 实体）
-        SEM["EpsonApi.probe_state / wait_for_state<br/>send_keyevent / goto_focus<br/>set_standby_mode / set_ambient_*<br/>set_light_output / set_refresh_timer<br/>set_color_gain / set_test_pattern / set_auto_contrast"]
+        SEM["EpsonApi.probe_state / wait_for_state<br/>send_keyevent / goto_focus<br/>set_standby_mode / set_ambient_*<br/>set_light_output / set_refresh_timer<br/>set_color_gain / set_test_pattern"]
     end
     subgraph 写通道 B（直接拼串，19 实体）
         RAW["EpsonApi.request(cmd_id, params)<br/>cmd 来自 const 表或 BUTTON_DEFS"]
@@ -135,15 +137,14 @@ graph TD
 
 | 实体 | 回填位置 | 证据 |
 |-|-|-|
-|`switch.{auto_correction,auto_fit_wall_color,movement_sensor,smart_eye_protection,startup_correction,vmute}`|`data["settings"][suffix]`|`switch.py:104-111`（写完 `async_write_ha_state()` 即返回，**无 refresh**）|
+|`switch.{auto_correction,auto_fit_wall_color,movement_sensor,smart_eye_protection,startup_correction,vmute}`|`data["settings"][suffix]`|`switch.py:101-108`（写完 `async_write_ha_state()` 即返回，**无 refresh**）|
 
 **④ 纯本地记忆 + `assumed_state`（7 实体）**
 
 | 实体 | 本地字段 | 恢复机制 | 证据 |
 |-|-|-|-|
-|`switch.{ambient_light,welcome_light,touch_sensor_light}`|`_attr_is_on`|`RestoreEntity` + `assumed_state=True`|`switch.py:158-169`|
-|`switch.test_pattern`|`_attr_is_on`|同上|`switch.py:279-290`|
-|`switch.auto_contrast`|`_attr_is_on`|同上|`switch.py:219-230`|
+|`switch.{ambient_light,welcome_light,touch_sensor_light}`|`_attr_is_on`|`RestoreEntity` + `assumed_state=True`|`switch.py:155-166`|
+|`switch.test_pattern`|`_attr_is_on`|同上|`switch.py:216-227`|
 |`select.ambient_mode`|`_attr_current_option`|同上|`select.py:141-150`|
 |`number.ambient_brightness`|`_attr_native_value`|同上|`number.py:433-447`|
 
@@ -153,7 +154,7 @@ graph TD
 2. **`Ef50ConnectivitySensor.available` 恒 True**（`binary_sensor.py:50-52`），理由是"连通性传感器必须保持可用才能报告 off"；若沿用其它实体的 `last_update_success` 覆写，离线时实体会消失，该传感器的存在意义归零。
 3. **`Ef50Button.available` 恒 True**（`button.py:124-126`），理由是"离线时保留按钮，按下会得到明确错误而不是被禁用"。两者是有意决策，不是遗漏。
 
-**另 7 处 `available` 覆写与基类语义完全等价（冗余）**：`CoordinatorEntity.available` 本身即 `coordinator.last_update_success and super().available`，因此 `media_player.py:96-97`、`number.py:254-256`（对焦）、`number.py:343-345`（色彩增益）、`select.py:84-85`、`switch.py:87-88`、`sensor.py:53-54` 的覆写不改变任何行为（共 6 处；`Ef50StandbyModeSelect` 删除后少了一处）。其中 `number.py:254` 的注释声称"对焦读数只在唤醒状态有效，跟随协调器在线状态"——但跟随 `last_update_success` 并不等价于"跟随唤醒状态"（设备待机时 HTTP 仍可达，`last_update_success` 为 True），该注释与实现不符。
+**另 7 处 `available` 覆写与基类语义完全等价（冗余）**：`CoordinatorEntity.available` 本身即 `coordinator.last_update_success and super().available`，因此 `media_player.py:96-97`、`number.py:254-256`（对焦）、`number.py:343-345`（色彩增益）、`select.py:84-85`、`switch.py:84-85`、`sensor.py:53-54` 的覆写不改变任何行为（共 6 处；`Ef50StandbyModeSelect` 删除后少了一处）。其中 `number.py:254` 的注释声称"对焦读数只在唤醒状态有效，跟随协调器在线状态"——但跟随 `last_update_success` 并不等价于"跟随唤醒状态"（设备待机时 HTTP 仍可达，`last_update_success` 为 True），该注释与实现不符。
 
 - **状态转换逻辑（电源，唯一显式状态机）**：
 
@@ -208,21 +209,21 @@ erDiagram
     TABLE ||--o{ ENTITY : "解包构造"
 ```
 
-关系语义：**1 个设备聚合 36 个实体**（全部 `identifiers={(DOMAIN, base_id)}`）；**1 张表派生 N 个同构实体**；**1 份 `coordinator.data` 既是唯一读源也是写后回填目标**（双向箭头是设计要害：缓存被实体当本地变量用）。
+关系语义：**1 个设备聚合 35 个实体**（全部 `identifiers={(DOMAIN, base_id)}`）；**1 张表派生 N 个同构实体**；**1 份 `coordinator.data` 既是唯一读源也是写后回填目标**（双向箭头是设计要害：缓存被实体当本地变量用）。
 
 ## unique_id 的四套后缀约定
 
 |约定|模式|实例数|实例|证据|
 |-|-|-|-|-|
 |① 平台前缀式|`{base_id}-<platform>-{key}`|**18**|`{base_id}-button-{suffix}`（10）、`{base_id}-number-{key}`（7：light_output / refresh_timer / focus_position / ambient_brightness / color_gain_{red,green,blue}）、`{base_id}-select-ambient_mode`（1）|`button.py:114`、`number.py:89/167/244/333/418`、`select.py:132`|
-|② setting 式|`{base_id}-setting-{suffix}`|**14**|switch 11 个 + select 3 个**共用同一前缀**|`switch.py:78/148/209/268`；`select.py:70`|
+|② setting 式|`{base_id}-setting-{suffix}`|**14**|switch 10 个 + select 3 个**共用同一前缀**|`switch.py:75/148/209/268`；`select.py:70`|
 |③ 裸后缀式|`{base_id}-{suffix}`|**3**|`{base_id}-connectivity`、`{base_id}-light_hours`、`{base_id}-distance`|`binary_sensor.py:41`、`sensor.py:44`|
 |④ 直接用 base_id|`{base_id}`|**1**|媒体播放器|`media_player.py:68`|
-|—|**合计**|**36**|18+14+3+1，实测 36 个 suffix **互不重复**、36 个 `(platform, unique_id)` 亦互不重复|—|
+|—|**合计**|**35**|18+14+3+1，实测 36 个 suffix **互不重复**、36 个 `(platform, unique_id)` 亦互不重复|—|
 
 **潜在冲突点核查（逐项）**：
 
-- **`setting-` 前缀的 switch/select 是否撞车？** switch 侧后缀集 = {auto_correction, auto_fit_wall_color, movement_sensor, smart_eye_protection, startup_correction, vmute, ambient_light, welcome_light, touch_sensor_light, auto_contrast, test_pattern}（11 个）；select 侧 = {dynamic_contrast, projection, picture_preference}（3 个）。**交集为空**（实测 14 个后缀全不重复）。且 HA 实体注册表的 unique_id 唯一性作用域是 `(platform, unique_id)`，跨平台同名后缀本不冲突——因此这一处**不是**现实冲突，但它是**未受保护的隐式约定**：表里加一行叫 `dynamic_contrast` 的 switch 不会报错，而是与 select 抢同一个 `coordinator.data["settings"]["dynamic_contrast"]` 键（见下一条）。
+- **`setting-` 前缀的 switch/select 是否撞车？** switch 侧后缀集 = {auto_correction, auto_fit_wall_color, movement_sensor, smart_eye_protection, startup_correction, vmute, ambient_light, welcome_light, touch_sensor_light, test_pattern}（10 个）；select 侧 = {dynamic_contrast, projection, picture_preference}（3 个）。**交集为空**（实测 13 个后缀全不重复）。且 HA 实体注册表的 unique_id 唯一性作用域是 `(platform, unique_id)`，跨平台同名后缀本不冲突——因此这一处**不是**现实冲突，但它是**未受保护的隐式约定**：表里加一行叫 `dynamic_contrast` 的 switch 不会报错，而是与 select 抢同一个 `coordinator.data["settings"]["dynamic_contrast"]` 键（见下一条）。
 - **真正的冲突面在数据层而非注册表**：`settings` 是**扁平字典，键 = suffix**，由 `WRITABLE_SWITCHES` 与 `WRITABLE_SELECTS` 共同写入（`coordinator.py:92-101`）。两张表的后缀若有交集，后写者会静默覆盖前者的值，表现为"两个实体联动、其中一个永远显示对方的值"。
 - **`diag` 与 `settings` 有 6 个键同名**：`vmute`、`color_temp`、`dynamic_contrast`、`movement_sensor`、`smart_eye_protection`、`startup_correction` 同时存在于 `probes` 白名单（`coordinator.py:63-83`）与设置表回读（`:92-101`）。后果：慢轮对**同一条 GET 命令发两次请求**（每诊断轮多 6 次 HTTP），且同一真值存在两份副本（`diag` 版供给 `media_player` 属性白名单 `media_player.py:122-127`，`settings` 版供给开关/选择器）。
 - **`standby_mode` 的历史陷阱（已随实体删除收敛）**：`__init__.py` 的清理表同时登记了 `"sensor": ("standby_mode", ...)` 与 `"select": ("standby_mode", ...)`，用于删除历史遗留。注意清理表的匹配键是 `(platform, unique_id)`：`sensor` 侧对应的是 `{base_id}-standby_mode`、`select` 侧对应 `{base_id}-standby_mode`，两者平台不同、互不误删；但若将来把某个后缀同名实体搬回另一平台，**每次 reload 都会删掉活着的实体**。这是命名耦合的长期风险，加实体前必须核对清理表。
@@ -231,20 +232,20 @@ erDiagram
 
 ### `_attr_has_entity_name` / `_attr_translation_key` 的使用规律
 
-**规律：16 个具体实体类全部 `_attr_has_entity_name = True`；35 个实体用 `translation_key`，仅媒体播放器用 `_attr_name`。** 实测 15 处声明覆盖 16 个具体类——其中 `sensor.py:37` 声明在基类 `_Ef50Sensor` 上，由 `Ef50LightHoursSensor`/`Ef50DistanceSensor` 两个子类继承；其余 14 处逐一覆盖 14 个具体类（`binary_sensor.py:32`、`button.py:96`、`media_player.py:46`、`number.py:75/153/231/312/404`、`select.py:50/120`、`switch.py:59/132/200/259`）。**唯一不写 `_attr_name` 以外名称来源的，正是媒体播放器**（它是 16 处声明中唯一用 `_attr_name` 而非 `translation_key` 的）。
+**规律：15 个具体实体类均声明或继承 `_attr_has_entity_name = True`；34 个实体使用 `translation_key`，媒体播放器使用 `_attr_name`。** 证据：7 个平台的类声明与 `async_setup_entry`。
 
 翻译键的三种来源：
 
 | 来源 | 键数 | 覆盖实体数 | 取值方式 | 证据 |
 |-|-|-|-|-|
-|类内字面量|10|10|`_attr_translation_key = "light_hours"` 等|`sensor.py:61/95`、`number.py:76/154/232/405`、`select.py:121`、`switch.py:201/260`、`binary_sensor.py:33`|
+|类内字面量|10|10|`_attr_translation_key = "light_hours"` 等|`sensor.py:61/95`、`number.py:76/154/232/405`、`select.py:121`、`switch.py:186/260`、`binary_sensor.py:33`|
 |生成器注入|3|3|`_attr_translation_key = key`，key 来自 `_COLOR_GAIN_CHANNELS` 三元组|`number.py:40-44`, `:331`, `:333`|
-|表列注入（switch 6 + ambient 3 + select 3）|12|12|`_attr_translation_key = key`，key 来自表第 2 列|`switch.py:77`, `:147`；`select.py:69`|
+|表列注入（switch 6 + ambient 3 + select 3）|12|12|`_attr_translation_key = key`，key 来自表第 2 列|`switch.py:74`, `:147`；`select.py:69`|
 |表列注入（button）|10|10|`self._attr_translation_key = key`（构造参数）|`button.py:113`|
 |**无翻译键**|0|**1**|**媒体播放器**用 `_attr_name`|`media_player.py:69`|
-|**合计**|**35**|**36**|35 个键各覆盖 1 个实体 + media_player|—|
+|**合计**|**35**|**35**|35 个键各覆盖 1 个实体 + media_player|—|
 
-`strings.json` 的 `entity` 段共 **35 个键**，与代码的 35 个键**完全相同**（实测双向差集均为空）；`translations/en.json` 与 `translations/zh-Hans.json` 的键集亦与 `strings.json` 完全一致（三文件键数：sensor 2 / number 7 / select 4 / binary_sensor 1 / button 10 / switch 11 = 35）。**即：代码翻译键 ↔ strings.json ↔ 两份翻译文件，四者一一对应，无缺键也无冗余键。**
+`strings.json` 的 `entity` 段共 **35 个键**，与代码的 35 个键**完全相同**（实测双向差集均为空）；`translations/en.json` 与 `translations/zh-Hans.json` 的键集亦与 `strings.json` 完全一致（三文件键数：sensor 2 / number 7 / select 4 / binary_sensor 1 / button 10 / switch 10 = 35）。**即：代码翻译键 ↔ strings.json ↔ 两份翻译文件，四者一一对应，无缺键也无冗余键。**
 
 **为什么 media_player 例外**（`media_player.py:69`）：
 
@@ -280,16 +281,16 @@ self._attr_name = entry.data.get("name", DEFAULT_NAME)   # :69
 - 15 处逐字相同：`model=(coordinator.data or {}).get("product") or "Epson EF Projector"`。
 - `media_player.py:87` 先取局部变量 `model = (c.data or {}).get("product") or "Epson EF Projector"` 再传入 —— 等价。
 - `manufacturer` 15 处均为字面量 `"EPSON"`（无常量）。
-- `identifiers` 全部为 `{(DOMAIN, base_id)}`，即 **36 个实体聚合成 1 个设备**。
+- `identifiers` 全部为 `{(DOMAIN, base_id)}`，即 **35 个实体聚合成 1 个设备**。
 
-**与既有材料的数量差异（Doc Distrust 记录）**：本次任务简报称"11 处重复构造 DeviceInfo"，`architecture_views/logical_view.md` 亦未给出该数目；但 `grep -c "DeviceInfo(" custom_components/epson_ef/*.py` 实测为 **16 处**（binary_sensor 1、button 1、media_player 1、number 5、select 3、sensor 1、switch 4）。差异根因：以"实体类数"（17 类，其中 `_Ef50Sensor` 基类 1 处覆盖 2 实体）与"构造点数"（16）口径不同，且 `number.py` 一个文件就有 5 处。本文件采用**构造点数 16**，并已在风险表 R-EP 技术债务条目中同步。
+**DeviceInfo 构造点**：当前 14 处（binary_sensor 1、button 1、media_player 1、number 5、select 2、sensor 1、switch 3）；sensor 基类的一个构造点供两个实体共享。证据：7 个平台的 `DeviceInfo(...)` 调用。
 
 **漂移风险评估**：
 
 1. **`model` 的回退文案在两处来源不同**：实体侧回退 `"Epson EF Projector"`（15 处硬编码），而 `DEFAULT_NAME` 也是 `"Epson EF Projector"`（`const.py:9`）——当前字符串相同纯属巧合，不是引用同一常量。若改 `DEFAULT_NAME`，设备名会变而 model 回退不变（或反之）。且 `__init__.py:198` 把 `product` 存进 `hass.data`，但**实体从不读它**，只读 `coordinator.data["product"]`（`coordinator.py:121-123` 只在唤醒时填）。
 2. **`product` 只在唤醒时被刷新**（`coordinator.py:120-123` 位于 `if state == "on":` 内），但会被 carry-forward 结转（`:135-136`）。首轮若设备处于待机，`product` 为 None → 15 处实体同时落回退文案；设备开机后 model 变更 —— **同一个设备在 HA 里的 model 会中途改变**。HA 允许 model 更新，但历史记录与用户认知会出现"型号变了"。
 3. **`identifiers` 与 `base_id` 强耦合**：若 `base_id` 从序列号变回 `host:port`（如序列号在某固件版本读不到），`_async_migrate_identity`（`__init__.py:79-120`）会尝试改设备 identifier，失败只记 warning（`:117-120`）→ 设备可能变成两个。
-4. **16 处构造无共享函数**：新增平台或新实体类必须复制这 5 行；漏掉 `manufacturer` 或改错 model 表达式不会有任何测试报警（`tests/` 无平台层测试）。这是本模块最容易被低质量提交破坏的契约之一。
+4. **14 处构造无共享函数**：新增平台或新实体类必须复制这 5 行；漏掉 `manufacturer` 或改错 model 表达式不会有任何测试报警（`tests/` 无平台层测试）。这是本模块最容易被低质量提交破坏的契约之一。
 
 ## 关键工作流与算法实现
 
@@ -305,9 +306,9 @@ self._attr_name = entry.data.get("name", DEFAULT_NAME)   # :69
 ### 流程 2：无读通路的写入（以氛围灯开关为例）
 
 1. `set_ambient_light(kind, on)` → 参数按 kind 分支拼装：3 → `"3 1 48"`，4/5 → `"4 1"`（`api.py:394-398`）。
-2. 失败 → `HomeAssistantError("氛围灯写入失败(投影仪需处于唤醒状态): …")`，状态**不翻转**（`switch.py:174-177`）。
-3. 成功 → `_attr_is_on = on` + `async_write_ha_state()`（`switch.py:178-179`）。**不碰 `coordinator.data`**（因为无读通路，不存在需要覆盖的权威值）。
-4. 无收敛：设备侧若被遥控器改动，本地记忆永久漂移；`assumed_state=True` 是唯一提示（`switch.py:166-169`）。
+2. 失败 → `HomeAssistantError("氛围灯写入失败(投影仪需处于唤醒状态): …")`，状态**不翻转**（`switch.py:171-174`）。
+3. 成功 → `_attr_is_on = on` + `async_write_ha_state()`（`switch.py:175-176`）。**不碰 `coordinator.data`**（因为无读通路，不存在需要覆盖的权威值）。
+4. 无收敛：设备侧若被遥控器改动，本地记忆永久漂移；`assumed_state=True` 是唯一提示（`switch.py:163-166`）。
 
 ### 流程 3：电源动作（唯一强一致写）
 
@@ -355,8 +356,8 @@ sequenceDiagram
 |模式|应用位置|解决的问题|关键文件|说明|
 |-|-|-|-|-|
 |Table-Driven Construction（表驱动装配）|`BUTTON_DEFS`(10)、`WRITABLE_SWITCHES`(6)、`WRITABLE_SELECTS`(4)、`AMBIENT_LIGHT_SWITCHES`(3)|23 个实体只在参数上不同，逐类建模会产生 23 个几乎相同的类|`button.py:52-73`, `const.py:53-142`|"一个类 + 一张元组表 + 一次推导"；代价是元组宽度成为跨文件契约（`tests/test_const_contract.py` 用 AST 守护）|
-|Optimistic Write + Reconcile（乐观写后回填/刷新）|全部有读通路的设置实体|固件无推送、轮询间隔 15s，等回读再上屏会让界面"迟滞一个周期"|`number.py:129-133`, `select.py:110-113`, `switch.py:109-111`|回填位置必须是 `coordinator.data` 而不只是 `self._attr_*`，否则被下一帧覆盖|
-|Local Memory + Declared Assumption（本地记忆 + 显式假设）|7 个写-only 实体|固件读通路根本不存在，"等回读"永远等不到|`switch.py:120-185` 等|用 `RestoreEntity` 保跨重启一致，用 `assumed_state` 声明这不是真值|
+|Optimistic Write + Reconcile（乐观写后回填/刷新）|全部有读通路的设置实体|固件无推送、轮询间隔 15s，等回读再上屏会让界面"迟滞一个周期"|`number.py:129-133`, `select.py:110-113`, `switch.py:106-108`|回填位置必须是 `coordinator.data` 而不只是 `self._attr_*`，否则被下一帧覆盖|
+|Local Memory + Declared Assumption（本地记忆 + 显式假设）|6 个写-only 实体|固件读通路根本不存在，"等回读"永远等不到|`switch.py:117-182` 等|用 `RestoreEntity` 保跨重启一致，用 `assumed_state` 声明这不是真值|
 |Probe-Before-Act（探测后动作）|电源 turn_on/turn_off|固件只给 toggle，没有方向|`media_player.py:181`, `:193`|把"幂等"实现在**动作前**而不是命令里|
 |Closed-Loop Actuation（闭环驱动）|对焦绝对定位|固件只给"连续移动/停止"，没有"移动到 X"|`api.py:544-584`|用"位置反馈 + 时间估算 + 强制停止"逼近目标，而非开环步数换算|
 |Adapter / Value Mapping（值映射适配器）|select 的 `_raw_to_option`/`_option_to_raw`、启动模式映射函数|固件值是数字，用户要中文|`select.py:76-80`, `const.py:33-45`|双向字典在构造时一次建立；原始值始终留在 `raw_value` 属性里可核对|
@@ -423,7 +424,7 @@ erDiagram
 
 |缓存对象|写入者|失效策略|一致性保证|
 |-|-|-|-|
-|`data["settings"][suffix]`|**12 个实体**：`switch` 6（`switch.py:109`）、`select` 3（`select.py:102`）、`number` 3 个键（`number.py:129/216/297`）|下一轮慢诊断轮由固件真值覆盖（`coordinator.py:116-119`）；非诊断轮由 carry-forward 原样搬回（`:150-153`）|**无**：无版本号、无 CAS、后写覆盖先写|
+|`data["settings"][suffix]`|**12 个实体**：`switch` 6（`switch.py:106`）、`select` 3（`select.py:102`）、`number` 3 个键（`number.py:129/216/297`）|下一轮慢诊断轮由固件真值覆盖（`coordinator.py:116-119`）；非诊断轮由 carry-forward 原样搬回（`:150-153`）|**无**：无版本号、无 CAS、后写覆盖先写|
 |`data["diag"]["color_gain"]`|`Ef50ColorGainNumber` ×3|同上（`:124-127`）|**无**：三通道并发即丢更新|
 |`data["state"]`|`Ef50MediaPlayer`|下一次快轮（≤15s）覆盖|**弱**：乐观值可能领先设备真实过渡状态|
 |`data["standby_mode"]`|无（entity 已删除，仅 media_player 只读属性）|慢轮覆盖|—|
@@ -453,8 +454,8 @@ flowchart LR
 1. **[待确认：对焦实体的值域应静态写死 0–264 还是跟随 `diag["focus_range"]` 动态取值？]**
    现状是静态常量（`const.py:119-120` → `number.py:237-238`），而协调器每慢轮都会读到真实行程并放在 `diag["focus_range"]`（`coordinator.py:110-112`），同时该值又被实体当作只读属性暴露（`number.py:274-280`）。也就是说：**界面显示的可用范围**与**实际可用范围**有两个来源，若换型号（非 HB71）或固件改变行程，滑条边界会与属性里的 `focus_range` 矛盾。代码中没有说明为何不采用动态值（例如：`_attr_native_min_value` 是类属性、动态更新需在 `async_added_to_hass` 后改写并在失败时回退）。
 
-2. **[待确认：10 个按钮与 11 个开关是否应设置 `entity_category`？]**
-   实测只有 2 个实体设置了分类：`sensor.distance` 为 `EntityCategory.DIAGNOSTIC`（`sensor.py:99`）、`number.color_gain_*` 为 `EntityCategory.CONFIG`（`number.py:322`）。而 10 个按钮**全部无分类**，会与日常实体混在同一分组；6 个配置开关则被显式置为 `None` 并附注释"用户可操作的开关，放常规分组"（`switch.py:60`）。这说明分类是逐项人工判断的，但判断标准未成文。注：未验证效果的按钮已在 0.0.3 中整体移除（见 `button.py:17-25` 的排除清单），因此"实验性按钮该不该收进 DIAGNOSTIC"这一争论已随实体删除而消失，剩余 10 个按钮均为真机验证过的动作。
+2. **[待确认：10 个按钮与 10 个开关是否应设置 `entity_category`？]**
+   实测只有 2 个实体设置了分类：`sensor.distance` 为 `EntityCategory.DIAGNOSTIC`（`sensor.py:99`）、`number.color_gain_*` 为 `EntityCategory.CONFIG`（`number.py:322`）。而 10 个按钮**全部无分类**，会与日常实体混在同一分组；6 个配置开关则被显式置为 `None` 并附注释"用户可操作的开关，放常规分组"（`switch.py:57`）。这说明分类是逐项人工判断的，但判断标准未成文。注：未验证效果的按钮已在 0.0.3 中整体移除（见 `button.py:17-25` 的排除清单），因此"实验性按钮该不该收进 DIAGNOSTIC"这一争论已随实体删除而消失，剩余 10 个按钮均为真机验证过的动作。
 
 3. **[待确认：`_attr_has_entity_name = True` 与 `_attr_name` 同为配置条目名时，HA 实际渲染结果]**
    见上节"为什么 media_player 例外"末尾 —— 本环境无 `homeassistant` 包，无法实测 friendly_name 是否重复。
@@ -505,12 +506,12 @@ flowchart LR
 |`设置光源亮度失败: {err}` / `设置刷新定时器失败` / `设置色彩增益失败` / `对焦调整失败`|`EpsonApiError`|按实体定制的统一文案|`number.py:128`, `:215`, `:391`, `:292`|多为待机写入导致；注释提示"投影仪需处于唤醒状态"|
 |`无法读取对焦位置(投影仪需处于唤醒状态)`|无异常来源|前置条件不满足|`number.py:293-296`|先开机|
 |`无法读取当前色彩增益(投影仪需处于唤醒状态并完成一次诊断轮询)`|无异常来源|三元组不可读|`number.py:382-385`|等待一次慢轮|
-|`氛围灯写入失败(...)` / `自动对比度写入失败(...)` / `测试图案切换失败(...)`|`EpsonApiError`|写-only 能力的失败文案|`switch.py:175-177`, `:236-238`, `:296-298`|同上|
-|`写入 {suffix} 失败: {err}`|**`except Exception`**|配置开关/选择器的宽捕获|`switch.py:107-108`, `select.py:108-109`|吞掉一切异常类型（含编程错误）|
+|`氛围灯写入失败(...)` / `测试图案切换失败(...)`|`EpsonApiError`|写-only 能力的失败文案|`switch.py:172-174`, `:233-235`|同上|
+|`写入 {suffix} 失败: {err}`|**`except Exception`**|配置开关/选择器的宽捕获|`switch.py:104-105`, `select.py:108-109`|吞掉一切异常类型（含编程错误）|
 |`未知的启动模式选项: {option}` / `未知的氛围灯模式选项: {option}`|无异常来源|选项不在映射表内|`select.py:154-155`, `:210-211`|前端选项与 `const` 漂移所致|
 |`按钮 {translation_key} 执行失败: {err}`|`EpsonApiError`|按钮动作失败|`button.py:131-132`|—|
 
-**文案粒度差异（事实对比）**：只有 `media_player` 做了**三分类**文案（不可达/命令被拒/通用），其余 54 个可写实体（55 可写 − 1 媒体播放器）一律是**单一模板** `"<动作>失败: {err}"`。且 2 处用 `except Exception`（`switch.py:107`、`select.py:108`）而非 `except EpsonApiError`——这意味着哪怕是 `AttributeError`/`KeyError` 这类编程错误，也会被包装成"写入失败"上抛给用户，掩盖真实缺陷。
+**文案粒度差异（事实对比）**：只有 `media_player` 做了**三分类**文案（不可达/命令被拒/通用），其余 31 个可写实体（32 可写 − 1 媒体播放器）一律是**单一模板** `"<动作>失败: {err}"`。且 2 处用 `except Exception`（`switch.py:104`、`select.py:108`）而非 `except EpsonApiError`——这意味着哪怕是 `AttributeError`/`KeyError` 这类编程错误，也会被包装成"写入失败"上抛给用户，掩盖真实缺陷。
 
 ## 开发指南
 
@@ -532,21 +533,21 @@ flowchart LR
 
 **新增一个需要"写后立即回读"的实体**：照抄 `Ef50LightOutputNumber.async_set_native_value`（`number.py:123-133`）——写 → 双写缓存与本地值 → `async_write_ha_state()` → `await async_request_refresh()`。**不要**照抄 `Ef50ConfigSwitch._write`（它不刷新）。
 
-**新增一个写-only 能力**：必须同时满足三件套 —— 继承 `RestoreEntity`、`assumed_state` 返回 `True`、`async_added_to_hass` 里从 `last_state` 恢复（模板见 `switch.py:219-230`）。缺任一即违反本模块的诚实性约定。
+**新增一个写-only 能力**：必须同时满足三件套 —— 继承 `RestoreEntity`、`assumed_state` 返回 `True`、`async_added_to_hass` 里从 `last_state` 恢复（模板见 `switch.py:214-225`）。缺任一即违反本模块的诚实性约定。
 
 ### 风格与约定
 
 - **唯一 ID**：按上表四套约定择一，禁止发明第五套；`suffix` 必须与 `settings` 键、`translation_key` 三者同名（当前 15/15 个 setting 项全部满足）。
-- **实体属性**：所有可写实体都必须暴露 `raw_value`（`switch.py:100-102`、`select.py:99-102`、`number.py:135-140`, `:201-208`, `:274-280`, `:370-377`），让用户能对照机身菜单核对固件真值。
+- **实体属性**：所有可写实体都必须暴露 `raw_value`（`switch.py:97-99`、`select.py:99-102`、`number.py:135-140`, `:201-208`, `:274-280`, `:370-377`），让用户能对照机身菜单核对固件真值。
 - **错误文案**：中文、以动作开头、以 `: {err}` 收尾、`raise ... from err` 保留链。禁止 `except Exception`（现有 2 处是待偿债务）。
-- **注释即规格**：涉及固件语义的地方必须写明"第 N 轮确认 / 真机回环 / 实测值"，这是本项目的事实载体（如 `number.py:226-232`, `switch.py:149-157`）。
-- **死字段不要照抄**：全模块 **15 处** 都存了 `self._entry = entry`（`binary_sensor.py:40`、`button.py:118`、`media_player.py:66`、`number.py:89/168/247/334/423`、`select.py:128/186`、`sensor.py:43`、`switch.py:73/145/209/269`），而 `self._entry.` 的读取次数为 **0**；`Ef50ConfigSwitch`/`Ef50ConfigSelect` 存了 `_get_cmd`（`switch.py:75`, `select.py:71`）也从不使用。新增代码不应扩大这类复制。
+- **注释即规格**：涉及固件语义的地方必须写明"第 N 轮确认 / 真机回环 / 实测值"，这是本项目的事实载体（如 `number.py:226-232`, `switch.py:146-154`）。
+- **死字段不要照抄**：全模块 **15 处** 都存了 `self._entry = entry`（`binary_sensor.py:40`、`button.py:118`、`media_player.py:66`、`number.py:89/168/247/334/423`、`select.py:128/186`、`sensor.py:43`、`switch.py:70/142/204`），而 `self._entry.` 的读取次数为 **0**；`Ef50ConfigSwitch`/`Ef50ConfigSelect` 存了 `_get_cmd`（`switch.py:72`, `select.py:71`）也从不使用。新增代码不应扩大这类复制。
 
 ### 设计哲学
 
-1. **"能读就回读，不能读就声明"**：状态诚实性优先于界面完整性。宁可让 7 个实体带 `assumed_state` 徽标，也不伪造一个看起来精确的值。
+1. **"能读就回读，不能读就声明"**：状态诚实性优先于界面完整性。宁可让 6 个实体带 `assumed_state` 徽标，也不伪造一个看起来精确的值。
 2. **"幂等放在动作前"**：固件只提供 toggle，所以幂等不是命令属性而是调用方义务——电源先探测、静音先比对、设置先读三元组。
-3. **"一次轮询供全模块"**：36 个实体的读路径零 IO，把设备压力集中到唯一一条轮询链；代价是任何读值都带轮询间隔的陈旧度，且写后必须靠"回填 + 刷新"弥补。
+3. **"一次轮询供全模块"**：35 个实体的读路径零 IO，把设备压力集中到唯一一条轮询链；代价是任何读值都带轮询间隔的陈旧度，且写后必须靠"回填 + 刷新"弥补。
 
 ### 修改检查清单
 

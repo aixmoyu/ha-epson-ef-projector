@@ -2,8 +2,10 @@
 project: "ha-epson-ef-projector"
 type: boundaries
 description: entity-platforms 负责把 state-coordinator 产出的单一轮询快照投影成 58 个 Home Assistant 实体，并承载全部面向用户的写动作（电源/音量/媒体键/对焦/亮度/氛围灯/几何/按钮）。它不实现协议（不建连接、不算 Digest、不拼 size）、不装配轮询（不决定读什么、不决定慢轮次数）、不装配生命周期（不读 config entry、不注册平台、不做身份迁移），也不拥有 const.py 中声明式表的定义权（只消费）。
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 ---
+
+> 2026-12-04 事实修正（AGENTS.md §3.1）：同步 0.0.5 自动对比度实体移除及相关计数/引用；证据：`custom_components/epson_ef/switch.py:28-50`、`custom_components/epson_ef/__init__.py:162-171`、`custom_components/epson_ef/api.py:617-626`。本次未重生成整体架构。
 
 # 模块边界
 
@@ -11,7 +13,7 @@ base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
 
 |维度|本领域负责|本领域不负责（属于其他领域）|
 |-|-|-|
-|核心职责|36 个实体对象的生命周期与状态投影；全部用户触发的写动作；写后乐观值回填；实体级错误翻译（`EpsonApiError` → `HomeAssistantError`）|HTTP/Digest/命令编码（`custom_components/epson_ef/api.py:1-647`）；轮询节奏与读数装配（`custom_components/epson_ef/coordinator.py:37-154`）；平台转发与身份解析（`custom_components/epson_ef/__init__.py:166-206`）|
+|核心职责|35 个实体对象的生命周期与状态投影；全部用户触发的写动作；写后乐观值回填；实体级错误翻译（`EpsonApiError` → `HomeAssistantError`）|HTTP/Digest/命令编码（`custom_components/epson_ef/api.py:1-647`）；轮询节奏与读数装配（`custom_components/epson_ef/coordinator.py:37-154`）；平台转发与身份解析（`custom_components/epson_ef/__init__.py:166-206`）|
 |数据所有权|`DeviceInfo`（设备聚合）；`unique_id` 后缀命名；实体翻译键与图标；`theme`-无关的展示属性（`raw_value`/`stale`/`measured_at`）|`coordinator.data` 七类键的**生产**与**结转**（`state`/`light_hours`/`light_extra`/`light_measured_at`/`settings`/`diag`/`product`/`standby_mode`，`coordinator.py:51-153`）；表定义（`const.py:53-142`）|
 |业务规则|幂等判定（先探测/先比对再发键）；写后回写协调器缓存；无读通路能力的诚实降级；模态化的可写性（哪些值域可下发）|固件命令语义与值域来源（`const.py`）；`size = params.split(" ")` 协议不变量（`api.py:160-171`）；电源态判定规则（`api.py:221-276`）|
 |装配方式|每平台一个 `async_setup_entry`，从 `hass.data[DOMAIN][entry_id]` 取 `coordinator` / `base_id` 两个依赖|平台列表声明（`__init__.py:24-27`）；`hass.data` 写入（`__init__.py:195-201`）|
@@ -22,7 +24,7 @@ base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
 ```mermaid
 graph LR
     subgraph 本模块 In-Scope
-        SELF["entity-platforms<br/>7 平台 / 36 实体"]
+        SELF["entity-platforms<br/>7 平台 / 35 实体"]
     end
     subgraph 上游依赖方 Upstream
         HA["HA 实体平台框架<br/>(platform / registry / state machine)"]
@@ -51,8 +53,8 @@ graph LR
 |依赖方 (Caller)|交互方式 (RPC/HTTP/Event/Direct)|契约/接口路径|
 |-|-|-|
 |HA 实体平台框架|Direct（框架回调）|每个平台模块导出 `async_setup_entry(hass, entry, async_add_entities)`；本模块 7 份实现见 `media_player.py:30`、`sensor.py:22`、`select.py:27`、`binary_sensor.py:18`、`button.py:86`、`switch.py:28`、`number.py:47`|
-|`entry-core`|Direct（共享字典）|`hass.data[DOMAIN][entry.entry_id]["coordinator"]` 与 `["base_id"]`，读取点 `media_player.py:35-37`、`sensor.py:27-32`、`select.py:32-45`、`button.py:91-98`、`switch.py:33-53`、`number.py:52-63`、`binary_sensor.py:23-26`|
-|`state-coordinator`|Direct（只读属性 + 就地改写）|读：`coordinator.data`；写：实体直接 `setdefault`/赋值（`number.py:129`, `:216`, `:297`, `:392`；`switch.py:109`；`select.py:110`, `:162`；`media_player.py:162`）|
+|`entry-core`|Direct（共享字典）|`hass.data[DOMAIN][entry.entry_id]["coordinator"]` 与 `["base_id"]`，读取点 `media_player.py:35-37`、`sensor.py:27-32`、`select.py:32-45`、`button.py:91-98`、`switch.py:33-50`、`number.py:52-63`、`binary_sensor.py:23-26`|
+|`state-coordinator`|Direct（只读属性 + 就地改写）|读：`coordinator.data`；写：实体直接 `setdefault`/赋值（`number.py:129`, `:216`, `:297`, `:392`；`switch.py:106`；`select.py:110`, `:162`；`media_player.py:162`）|
 |`services`（同包动作入口）|共享对象（`EpsonApi`）|`services.py:13-36` 经 `hass.data` 取 `api`，绕过实体直接发命令——与本模块构成平行写入口|
 |用户 / 自动化|HA 服务调用|`media_player.turn_on/turn_off/volume_*`、`number.set_value`、`select.select_option`、`switch.turn_on/turn_off`、`button.press`|
 
@@ -61,7 +63,7 @@ graph LR
 |被依赖方 (Callee)|依赖目的|协议/驱动类型|强/弱|
 |-|-|-|-|
 |`Ef50Coordinator.data`|全部状态读取的唯一来源|进程内字典（`CoordinatorEntity`）|**强**（无此依赖实体无状态可显示）|
-|`EpsonApi` 语义方法|**13 个方法**承载 **15 个实体**的动作（media_player 独占 3 个：`send_keyevent`/`probe_state`/`wait_for_state`；其余 10 个各对应 1 类实体）|Python 方法调用（`api.py`）|**强**|
+|`EpsonApi` 语义方法|**12 个方法**承载 **14 个实体**的动作（media_player 独占 3 个：`send_keyevent`/`probe_state`/`wait_for_state`；其余 9 个各对应 1 类实体）|Python 方法调用（`api.py`）|**强**|
 |`EpsonApi.request(cmd, params)`|19 个实体直接拼命令字符串写入|Python 方法调用（`api.py:147-216`）|**强**（当前实现下的主要写通道）|
 |`EpsonApi.probe_state` / `wait_for_state`|电源动作前后真值判定|Python 方法调用（`api.py:221-293`）|**强**（电源路径唯一可靠依据）|
 |`const.py` 四张声明式表|实体装配与取值域|模块级常量解包|**强**（表宽度漂移会让平台 setup 直接 `ValueError`）|
@@ -69,7 +71,7 @@ graph LR
 
 ## 防腐层与协议转换 (Anti-Corruption Layer)
 
-- **外部系统隔离策略**：本模块**没有独立 ACL**。固件命令字符串与 `size` 语义被 `api.py` 隔离（协议层），但**实体层仍然直接拼写固件命令串**（`switch.py:106`、`select.py:107`、`button.py:128` 三处共 19 个实体），因此协议词汇（`CONFIG_SET_QC`、`NOTIFY_APP_*`）实际渗透到实体层，与 `const.py` 的表驱动路径并存。真正的隔离只有一层：`const.py` 把"命令名 + 值域 + 标签"抽成数据，实体只负责解包（`switch.py:38`, `select.py:40`, `button.py:96`）。
+- **外部系统隔离策略**：本模块**没有独立 ACL**。固件命令字符串与 `size` 语义被 `api.py` 隔离（协议层），但**实体层仍然直接拼写固件命令串**（`switch.py:103`、`select.py:107`、`button.py:128` 三处共 19 个实体），因此协议词汇（`CONFIG_SET_QC`、`NOTIFY_APP_*`）实际渗透到实体层，与 `const.py` 的表驱动路径并存。真正的隔离只有一层：`const.py` 把"命令名 + 值域 + 标签"抽成数据，实体只负责解包（`switch.py:38`, `select.py:40`, `button.py:96`）。
 - **DTO / 领域对象映射**：
   - 固件原始值 → 展示值：select 的双向字典（`select.py:79-80`，`raw_value` 保原始值 `:100-102`）；启动模式的专门映射函数（`const.py:33-45`）；氛围灯 UI 0–100 ↔ 固件 0–255 的 ×2.55 换算下沉在 `api.py:408`。
   - 单位换算：测距 mm → m 保留 3 位（`sensor.py:106-109`），mm 原值进属性（`sensor.py:116-117`）。
@@ -101,7 +103,6 @@ graph LR
 | `51` | 调节光源亮度 |
 | `52` | 调整画面档位设置 |
 | `53` | 设定色彩增益 |
-| `54` | 切换自动对比度 |
 | `55` | 配置画面辅助开关 |
 | `56` | 步进调整画面几何 |
 | `61` | 开关氛围灯 |

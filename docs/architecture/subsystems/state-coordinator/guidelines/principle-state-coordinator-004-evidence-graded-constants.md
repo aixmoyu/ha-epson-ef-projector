@@ -3,10 +3,12 @@ project: "ha-epson-ef-projector"
 type: development-principle
 id: principle-state-coordinator-004
 description: 每个值域常量与语义映射必须在紧邻注释里标注证据等级（真机回环实测 / 原厂 固件静态分析 / menu.json 定义 / 未确认假设），并在映射不确定时保留原始值供反查。常量若无生产消费者必须删除或显式标为回归哨兵。
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 principle_category: 治理
 principle_scope: module
 ---
+
+> 2026-12-04 事实修正（AGENTS.md §3.1）：同步 0.0.5 自动对比度实体移除及相关计数/引用；证据：`custom_components/epson_ef/switch.py:28-50`、`custom_components/epson_ef/__init__.py:162-171`、`custom_components/epson_ef/api.py:617-626`。本次未重生成整体架构。
 
 # 常量必须携带证据等级与消费关系
 
@@ -52,7 +54,7 @@ principle_scope: module
 
 - **每个值域常量组上方必须有注释块，写清**：值来源（哪次实测/哪个 固件资源 的哪个类/哪个 menu.json 条目）、确认方式（变值回环 / 单次读取 / 静态定义）、以及不确定部分。
 - **不确定的语义，保留原始值 + 不给标签**（参照 `color_temp` 的 `None` 标签位）。
-- **不确定的映射，始终暴露 `raw_value` 属性**供用户反查（`select.py:148-150`、`switch.py:100-102`、`number.py:135-140`）。
+- **不确定的映射，始终暴露 `raw_value` 属性**供用户反查（`select.py:148-150`、`switch.py:97-99`、`number.py:135-140`）。
 - **真机纠正过的结论必须在注释里留痕**，含日期与旧结论是什么。参照 `const.py:108-118` 的 2026-11-07 复测记录（把「每步 ±10」纠正为「换向首步 ±10、同向 ±1」）。
 - **常量必须有其消费者**。若无生产消费者，二选一：删除；或明确标注「回归哨兵，无生产消费者，改它不改变运行时行为」。
 - **危险常量用 `⚠️` 标记**（`const.py:108`、`:151`、`api.py:484`）。

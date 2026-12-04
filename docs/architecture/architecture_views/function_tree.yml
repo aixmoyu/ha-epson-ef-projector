@@ -1,7 +1,8 @@
+# 2026-12-04 事实修正：移除自动对比度实体节点，校正受影响的计数与引用；证据见 switch.py:28-50、__init__.py:162-171、api.py:617-626。
 # ════════════════════════════════════════════════════════════════════════════
 # 全局功能树 — ha-epson-ef-projector
 # project: "ha-epson-ef-projector"
-# base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+# base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 #
 # 本文件是 5 个模块 function_tree.yml 的**业务视角合并结果**：
 #   entry-core / pjctl-transport / state-coordinator / entity-platforms /
@@ -245,7 +246,7 @@
       - id: '13202'
         type: function_point
         name: 写入无读通路设置
-        description: 氛围灯开关/亮度/模式、自动对比度、测试图案——只写不读，故上层以乐观状态呈现。
+        description: 氛围灯开关/亮度/模式、测试图案——只写不读，故上层以乐观状态呈现。
         spec: "`api.py:387-430`、`:623-632`；换算常量 `const.py:155-163`。"
         input: UI 值
         process: UI → 固件值换算后写
@@ -407,7 +408,7 @@
         spec: "`PLATFORMS` 7 项（`__init__.py:24-27`）；监听器只做 `async_reload`（`:209-210`）。"
         input: 已发布的 hass.data
         process: forward → register services → add listener
-        output: 36 实体 + 2 服务 + 监听
+        output: 35 实体 + 2 服务 + 监听
       - id: '2111'
         type: function_spec
         name: 装配顺序即契约
@@ -908,30 +909,6 @@
         type: function_constraint
         name: 暴露完整三元组
         description: 每个通道实体都暴露完整原始三元组，便于换色偏时对照另两个通道（`number.py:370-377`）。
-    - id: '54'
-      type: function
-      name: 切换自动对比度
-      description: 引擎侧自动对比度开关（写-only，读通路本机 FAIL，效果未可感知验证）。
-      module_refs: ["entity-platforms"]
-      depends_on: ["132"]
-      node_context:
-      keywords: ["auto_contrast", "write_only", "assumed_state"]
-      code_mapping:
-        - "custom_components/epson_ef/switch.py:188-246"
-        - "custom_components/epson_ef/api.py:623-632"
-      children:
-      - id: '5401'
-        type: function_point
-        name: 乐观开关与重启恢复
-        description: 写成功后翻本地值，跨重启用 RestoreEntity 恢复，显式 `assumed_state`。
-        spec: "`switch.py:219-246`。"
-        input: 开关动作
-        process: set → 翻转 → 持久化
-        output: 假设状态
-      - id: '5411'
-        type: function_constraint
-        name: 写成功不等于效果可见
-        description: 写命令 SUCCESS 只证明固件接受了命令；读通路 FAIL 且肉眼效果不明显，代码注释如实记录（`switch.py:196-198`）。
     - id: '55'
       type: function
       name: 配置画面辅助开关
@@ -941,14 +918,14 @@
       node_context:
       keywords: ["config_switches", "same_value_writeback", "suffix_contract"]
       code_mapping:
-        - "custom_components/epson_ef/switch.py:56-117"
+        - "custom_components/epson_ef/switch.py:53-114"
         - "custom_components/epson_ef/const.py:53-66"
       children:
       - id: '5501'
         type: function_point
         name: 同值回写
         description: 写 `"1"`/`"0"` 到对应 `CONFIG_SET_*`，成功后更新缓存。
-        spec: "`switch.py:104-117`。"
+        spec: "`switch.py:101-114`。"
         constraint: 捕获范围过宽（`except Exception`），会把编程错误也报成设备失败。
         input: 开关动作
         process: 单次写
@@ -1000,7 +977,7 @@
       node_context:
       keywords: ["ambient_light", "subindex", "optimistic"]
       code_mapping:
-        - "custom_components/epson_ef/switch.py:120-185"
+        - "custom_components/epson_ef/switch.py:117-182"
         - "custom_components/epson_ef/api.py:387-398"
       children:
       - id: '6101'
@@ -1015,7 +992,7 @@
         type: function_point
         name: 写后乐观翻转与重启恢复
         description: 写成功才翻本地值；`assumed_state` 标为假设值；RestoreEntity 跨重启恢复。
-        spec: "`switch.py:158-185`。"
+        spec: "`switch.py:155-182`。"
         input: 开关动作
         process: set → 翻转
         output: 假设状态
@@ -1326,11 +1303,11 @@
       - id: '8402'
         type: function_point
         name: 离线单元测试
-        description: `python -m unittest discover -s tests -v`，73 用例全部不 import HA。
+        description: `python -m unittest discover -s tests -v`，76 用例全部不 import HA。
         spec: "`.github/workflows/tests.yml:24`。"
         input: 源码
         process: unittest discover
-        output: 73 用例结果
+        output: 76 用例结果
       - id: '8411'
         type: function_constraint
         name: 门禁不覆盖 HA 装配层

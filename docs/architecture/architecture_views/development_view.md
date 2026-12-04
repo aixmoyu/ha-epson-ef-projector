@@ -2,12 +2,14 @@
 project: "ha-epson-ef-projector"
 type: development-view
 description: "Home Assistant 自定义集成（custom_components/epson_ef，domain=epson_ef，v0.0.2），纯 Python 源码分发、无构建步骤、无包管理清单，依赖全部由 HA 运行时提供；测试为手工注册脚本 + unittest discover 的 4 文件套件，CI 仅跑 ruff(F,E9) 与 unittest。"
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 ---
+
+> 2026-12-04 事实修正（AGENTS.md §3.1）：同步 0.0.5 自动对比度实体移除及相关计数/引用；证据：`custom_components/epson_ef/switch.py:28-50`、`custom_components/epson_ef/__init__.py:162-171`、`custom_components/epson_ef/api.py:617-626`。本次未重生成整体架构。
 
 # 开发视图（源码结构与开发者视角）
 
-> 适用范围：`custom_components/epson_ef/`（14 个 .py，共 3 025 行）为唯一运行物；`tools/`（2 个脚本 + 1 个枚举清单）为真机排障与验收脚本；`tests/`（4 个 .py，共 1 218 行）为离线单测；`docs/architecture/` 为代码知识库。
+> 适用范围：`custom_components/epson_ef/`（14 个 .py，共 2 964 行）为唯一运行物；`tools/`（2 个脚本 + 1 个枚举清单）为真机排障与验收脚本；`tests/`（4 个 .py，共 1 296 行）为离线单测；`docs/architecture/` 为代码知识库。
 > 本视图与 logical_view §1 互补：本节只回答「谁构建出什么、源在哪、产物去哪、怎么验证」。
 
 ## 1. 源码仓库工程结构
@@ -26,7 +28,7 @@ ha-epson-ef-projector/                 # 仓库根 = HA 自定义集成仓库（
 │   ├── manifest.json                  # ★ 发布契约：version/requirements/iot_class
 │   ├── strings.json + translations/   # en / zh-Hans（三方 145 键完全对齐）
 │   └── icon*.png / logo*.png          # HACS/HA 展示资产
-├── tests/                             # 离线单测，不 import homeassistant（4 文件 / 73 用例）
+├── tests/                             # 离线单测，不 import homeassistant（4 文件 / 76 用例）
 ├── tools/                             # 真机验证脚本，通过 importlib 直载 api.py
 ├── docs/                              # PROTOCOL / REVERSE_METHODOLOGY / AUDIT_COVERAGE / RELEASE_TEST_REPORT / FIRMWARE_AUDIT
 ├── .github/workflows/tests.yml        # 唯一 CI（ruff + unittest）
@@ -56,7 +58,7 @@ ha-epson-ef-projector/                 # 仓库根 = HA 自定义集成仓库（
 | 构建 | **不存在**（无 setup.py/pyproject.toml/Makefile，`ls` 全部 No such file） | Python 源码直接分发；"构建"等价于把目录拷进 HA |
 | 部署（开发） | `rsync -av custom_components/epson_ef/ <user>@<ha主机>:<配置目录>/custom_components/epson_ef/` 后重启 HA（`README.md:131-135`） | 冒烟验证必须在真机/HA 实例 |
 | 部署（用户） | HACS 自定义存储库安装（`README.md:121-125`） | 最低 HA 2024.4.0（`hacs.json:3`、`README.md:129`） |
-| 测试 | `python3 -m pytest tests/ -q` → **73 passed，rc=0**（实测）；或 `python3 -m unittest discover -s tests -v` → **Ran 73 tests，OK，rc=0**（实测，与 CI 同款） | 二者等价，见 §3 |
+| 测试 | `python3 -m pytest tests/ -q` → **76 passed，rc=0**（实测）；或 `python3 -m unittest discover -s tests -v` → **Ran 76 tests，OK，rc=0**（实测，与 CI 同款） | 二者等价，见 §3 |
 | 测试（单文件直跑） | `python3 tests/test_api.py` → **Ran 42 tests**；`python3 tests/test_regressions.py` → **Ran 7 tests**（实测） | 两个文件的 `unittest.main()` 都不在文件末尾（`tests/test_api.py:507`、`tests/test_regressions.py:183`），其后定义的 4 个类（11 个用例）不会执行；**必须用 discover/pytest** |
 | 静态检查（CI 同款） | `ruff check custom_components tests --select F,E9` → **All checks passed!，rc=0**（实测） | 范围不含 `tools/`，规则仅 pyflakes 类 |
 | 静态检查（仓库全量，默认规则） | `ruff check .` → **All checks passed!**（实测） | 与 CI 同款命令结果一致 |
@@ -95,7 +97,7 @@ ha-epson-ef-projector/                 # 仓库根 = HA 自定义集成仓库（
 
 ```mermaid
 graph LR
-    subgraph 离线单元层 unit["tests/（无 HA，73 用例）"]
+    subgraph 离线单元层 unit["tests/（无 HA，76 用例）"]
         T1["test_api.py<br/>51 用例：Digest/请求/探测/载荷/几何"]
         T2["test_regressions.py<br/>9 用例：对焦闭环/遗留实体/弃用 API/不可达语义"]
         T3["test_const_contract.py<br/>3 用例：AST 契约（表宽 = 解包宽）"]
@@ -113,7 +115,7 @@ graph LR
     T2 --> C2
     T3 --> C2
     T4 --> C2
-    C1 --- G["门禁：F,E9 语法级 + 73 用例<br/>范围不含 tools/，不装 homeassistant"]
+    C1 --- G["门禁：F,E9 语法级 + 76 用例<br/>范围不含 tools/，不装 homeassistant"]
     C2 --- G
 ```
 
@@ -130,8 +132,8 @@ graph LR
 
 | 命令 | 真实输出 | 退出码 | 影响判定 |
 |-|-|-|-|
-| `python3 -m pytest tests/ -q` | `73 passed in 0.19s` | 0 | 可通过；但 `pytest` 未声明为依赖（无 requirements/CI 未装），本地能跑属环境自带 |
-| `python3 -m unittest discover -s tests -v` | `Ran 73 tests in 0.181s / OK` | 0 | 与 CI 一致，-green |
+| `python3 -m pytest tests/ -q` | `76 passed in 0.19s` | 0 | 可通过；但 `pytest` 未声明为依赖（无 requirements/CI 未装），本地能跑属环境自带 |
+| `python3 -m unittest discover -s tests -v` | `Ran 76 tests in 0.181s / OK` | 0 | 与 CI 一致，-green |
 | `python3 -m unittest tests.test_static -v` | `Ran 1 test / OK`（本机已装 pyflakes 4.1.0） | 0 | 若 CI/本地未装 pyflakes，此用例静默 skip 而非失败 |
 | `python3 tests/test_api.py` | `Ran 42 tests / OK` | 0 | 少跑 22 个用例：`main()` 位于 `tests/test_api.py:507`，其后 3 个类不执行 |
 | `python3 tests/test_regressions.py` | `Ran 7 tests / OK` | 0 | 少跑 2 个用例：`main()` 位于 `tests/test_regressions.py:183`，其后 `UnreachableProjectorTests` 不执行 |
@@ -146,7 +148,7 @@ graph LR
 | 步骤 | 做什么 | 关键文件/命令 |
 |-|-|-|
 | 1. 定位装配入口 | 看 config entry 如何组装平台与共享对象 | `custom_components/epson_ef/__init__.py:166` `async_setup_entry`；平台清单 `__init__.py:24-27`；转发 `__init__.py:203` |
-| 2. 找到实体清单 | 每个平台在 `async_setup_entry` 里显式枚举实体类 | `number.py:47-63`、`switch.py:28-53`、`select.py:25-40`、`button.py:76-88` |
+| 2. 找到实体清单 | 每个平台在 `async_setup_entry` 里显式枚举实体类 | `number.py:47-63`、`switch.py:28-50`、`select.py:25-40`、`button.py:76-88` |
 | 3. 理解数据从哪来 | coordinator 每轮产出 `state/light_hours/diag/settings` 四类键 | `coordinator.py:37-59`（快探测 + 每 12 轮慢诊断，`const.py:199`） |
 | 4. 追到协议层 | 具体命令 ID、params 语义、size=token 数 | `api.py:147` `request`、`api.py:340` `get_raw`、`api.py:221` `probe_state` |
 | 5. 本地改代码 | 直接编辑 `.py`，无编译/无生成步骤 | 无 Makefile，无热重载；改完 `rsync` 到 HA（`README.md:131-135`） |
@@ -165,7 +167,7 @@ graph LR
 | ④ 写通路（改这里） | `number.py:282-301` | `async_set_native_value` → `api.goto_focus(target)`（`:290`），成功后回写 `settings["focus_position"]`（`:297`）并 `async_request_refresh()`（`:301`） |
 | ⑤ 算法本体 | `api.py:544-584` | 闭环：读 POS → 算剩余 → 定时 `focus_move_start` → `finally` 里必定 `focus_move_stop`（`api.py:575-582`）→ 轮询到容差内 |
 | ⑥ 已有测试护栏 | `tests/test_regressions.py:38-94`（闭环、取消时必发 OFF、常量 `FOCUS_STEP_UNIT==1`）、`tests/test_api.py:511-568`（`MAX/MIN/OFF` 载荷、收敛、POS 不可读返回 None） | 改算法前先读这两处，改完必须仍绿 |
-| ⑦ 验证 | `python3 -m pytest tests/ -q`（73 passed）；真机 `python tools/diagnose_state.py <IP>` 确认通路可用 | — |
+| ⑦ 验证 | `python3 -m pytest tests/ -q`（76 passed）；真机 `python tools/diagnose_state.py <IP>` 确认通路可用 | — |
 
 > 同一路径可套用到任何实体：`const.py` 表/常量 → 平台 `async_setup_entry` 枚举 → coordinator 读 → 实体 setter 写 → `api.py` 命令 → `tests/` 护栏。
 

@@ -3,10 +3,12 @@ project: "ha-epson-ef-projector"
 type: development-principle
 id: principle-verification-harness-001
 description: "在没有 Home Assistant 的环境里验证生产代码时，用伪包注入（手工构造 ModuleType 并只设 __path__）绕开包的 __init__.py，而不是伪造/模拟 Home Assistant 本身。代价是 __init__.py 的装配逻辑零覆盖，因此必须显式承认这条边界，禁止把『测试全绿』当作『集成可用』。"
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 principle_category: 工程
 principle_scope: module
 ---
+
+> 2026-12-04 事实修正（AGENTS.md §3.1）：同步 0.0.5 自动对比度实体移除及相关计数/引用；证据：`custom_components/epson_ef/switch.py:28-50`、`custom_components/epson_ef/__init__.py:162-171`、`custom_components/epson_ef/api.py:617-626`。本次未重生成整体架构。
 
 # 隔离依赖，而不是伪造依赖
 
@@ -58,7 +60,7 @@ from epson_ef.api import EpsonApi  # noqa: E402
 - ❌ 写 `sys.modules["homeassistant"] = MagicMock()` 之类的全局伪造——它会让 `__init__.py` "能跑"，但断言的是 mock 的行为。
 - ❌ 在测试里 `from custom_components.epson_ef import ...`——这会走真实包入口，无 HA 时直接 ImportError。
 - ❌ 用 `sys.path` 技巧替代 `__path__`（`tests/test_api.py:19` 的 `sys.path.insert` 对手法本身并非必需，实测在 `/tmp` 下不插也能导入；留着只是历史遗留）。
-- ❌ 因为"73 用例全绿"就认为 `async_setup_entry`、迁移、平台转发正确——它们一行都没执行。
+- ❌ 因为"76 用例全绿"就认为 `async_setup_entry`、迁移、平台转发正确——它们一行都没执行。
 - ❌ 用 `*` 兜底或 `try/except ImportError` 包裹生产模块导入，把导入失败降级成 skip（这会让隔离手法退化成一个更隐蔽的 VH-S03）。
 
 ## 修改检查清单

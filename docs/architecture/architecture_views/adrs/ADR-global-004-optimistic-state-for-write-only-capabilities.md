@@ -2,8 +2,8 @@
 project: "ha-epson-ef-projector"
 type: adr
 id: ADR-global-004
-description: "对固件没有读通路的能力（氛围灯、自动对比度、测试图案、静音）采用『乐观写入 + RestoreEntity 本地记忆 + assumed_state=True』三件套，而不是隐藏实体或伪造读值。"
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+description: "对固件没有读通路的能力（氛围灯、测试图案、静音）采用『乐观写入 + RestoreEntity 本地记忆 + assumed_state=True』三件套，而不是隐藏实体或伪造读值。"
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 status: accepted
 title: "无读通路能力采用乐观状态 + assumed_state 显式标注"
 date: 2026-11-07
@@ -13,6 +13,8 @@ code_refs:
   - custom_components/epson_ef/number.py
   - custom_components/epson_ef/media_player.py
 ---
+
+> 2026-12-04 事实修正（AGENTS.md §3.1）：同步 0.0.5 自动对比度实体移除及相关计数/引用；证据：`custom_components/epson_ef/switch.py:28-50`、`custom_components/epson_ef/__init__.py:162-171`、`custom_components/epson_ef/api.py:617-626`。本次未重生成整体架构。
 
 # ADR-004: 无读通路能力的诚实建模
 
@@ -53,9 +55,9 @@ accepted
 
 三件套的具体落点：
 
-- `assumed_state = True`：`switch.py:166-169`（氛围灯）、`switch.py:228-230`（自动对比度）、`switch.py:288-290`（测试图案）、`number.py:444-447`（氛围灯亮度）、`select.py:147-150`（氛围灯模式）。
-- `RestoreEntity`：`async_added_to_hass()` 里读 `async_get_last_state()`，过滤 `unknown`/`unavailable`（`switch.py:158-164`、`number.py:433-442`、`select.py:141-145`）。
-- **写成功才翻值**：失败抛 `HomeAssistantError` 且不修改本地状态（`switch.py:171-179`、`number.py:449-452`、`select.py:152-162`）。
+- `assumed_state = True`：`switch.py:163-166`（氛围灯）、`switch.py:225-227`（测试图案）、`number.py:444-447`（氛围灯亮度）、`select.py:147-150`（氛围灯模式）。
+- `RestoreEntity`：`async_added_to_hass()` 里读 `async_get_last_state()`，过滤 `unknown`/`unavailable`（`switch.py:155-161`、`number.py:433-442`、`select.py:141-145`）。
+- **写成功才翻值**：失败抛 `HomeAssistantError` 且不修改本地状态（`switch.py:168-176`、`number.py:449-452`、`select.py:152-162`）。
 
 ### Option C（明确否决）
 

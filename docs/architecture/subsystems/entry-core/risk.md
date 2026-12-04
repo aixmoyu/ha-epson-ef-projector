@@ -2,9 +2,11 @@
 project: "ha-epson-ef-projector"
 type: risk
 description: "entry-core 模块内风险：装配失败路径的资源不归还与半装配残留、身份迁移只认当前地址导致的历史身份盲区与孤儿漏清、迁移对未知版本静默放行、服务装卸的 TOCTOU、Store 身份文件无生命周期、以及 setup 首轮必然触发全量慢诊断。全局级风险（身份双源 R-16、服务无 admin R-23、轮询积压 R-09、HA 零覆盖）见 architecture_views/risk.md，本文件不重复。"
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 id: entry-core
 ---
+
+> 2026-12-04 事实修正（AGENTS.md §3.1）：同步 0.0.5 自动对比度实体移除及相关计数/引用；证据：`custom_components/epson_ef/switch.py:28-50`、`custom_components/epson_ef/__init__.py:162-171`、`custom_components/epson_ef/api.py:617-626`。本次未重生成整体架构。
 
 # 模块架构风险分析
 
@@ -55,7 +57,7 @@ id: entry-core
   user flow 探测 product → 创建 entry(v2, unique_id=host:port) → setup
   → Store 空 → CONFIG_GET_PJ_SNO 返回序列号 → 落库 {serial}
   → base_id=serial → 迁移(旧=host:port 无实体, 空转) → 清理(表内 5 条, 无命中)
-  → 首刷成功 → 发布 hass.data → 7 平台用 serial 前缀建 36 实体
+  → 首刷成功 → 发布 hass.data → 7 平台用 serial 前缀建 35 实体
 
 异常路径 1（待机中首次添加）：
   user flow 探测成功（product name 在待机也可读）→ 创建 entry

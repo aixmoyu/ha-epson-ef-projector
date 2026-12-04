@@ -2,8 +2,8 @@
 project: "ha-epson-ef-projector"
 type: adr
 id: ADR-entity-platforms-003
-description: "22/36 个实体（button 10、switch 6+3、select 3）采用『一个类 + 一张 const 元组表 + 一次推导』的表驱动装配，而非逐类/逐实体建模。理由是这些实体只在命令名、值域、图标、翻译键上不同，逐类建模会产生 22 个近乎相同的类；代价是元组宽度成为跨文件契约，且表驱动项无法承载个体差异行为。"
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+description: "22/35 个实体（button 10、switch 6+3、select 3）采用『一个类 + 一张 const 元组表 + 一次推导』的表驱动装配，而非逐类/逐实体建模。理由是这些实体只在命令名、值域、图标、翻译键上不同，逐类建模会产生 22 个近乎相同的类；代价是元组宽度成为跨文件契约，且表驱动项无法承载个体差异行为。"
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 status: accepted
 title: "以 const 元组表驱动 22/36 个同构实体"
 date: 2026-11-07
@@ -16,6 +16,8 @@ code_refs:
   - tests/test_const_contract.py
 ---
 
+> 2026-12-04 事实修正（AGENTS.md §3.1）：同步 0.0.5 自动对比度实体移除及相关计数/引用；证据：`custom_components/epson_ef/switch.py:28-50`、`custom_components/epson_ef/__init__.py:162-171`、`custom_components/epson_ef/api.py:617-626`。本次未重生成整体架构。
+
 # ADR-003: 以 const 元组表驱动 22/36 个同构实体
 
 ## 状态
@@ -24,9 +26,9 @@ accepted（4 张表的宽度契约由 AST 测试守护）
 
 ## 1. 背景
 
-**业务背景**：投影仪固件把"设置项"抽象成统一的 `CONFIG_GET_*`/`CONFIG_SET_*` 命令对，参数恒为 0/1 或几档数字；遥控器则把动作抽象成 `NOTIFY_*` 通知 ID。因此 36 个实体中有 22 个在行为上完全同构——差别只有：命令名、值域、图标、翻译键、unique_id 后缀。
+**业务背景**：投影仪固件把"设置项"抽象成统一的 `CONFIG_GET_*`/`CONFIG_SET_*` 命令对，参数恒为 0/1 或几档数字；遥控器则把动作抽象成 `NOTIFY_*` 通知 ID。因此 35 个实体中有 22 个在行为上完全同构——差别只有：命令名、值域、图标、翻译键、unique_id 后缀。
 
-**技术背景**：本模块有 16 个实体类覆盖 36 个实体。其中 4 个类通过解包元组表来批量实例化：
+**技术背景**：本模块有 16 个实体类覆盖 35 个实体。其中 4 个类通过解包元组表来批量实例化：
 
 | 表 | 行数 | 元组宽度 | 消费点 | 证据 |
 |-|-|-|-|-|
@@ -105,4 +107,4 @@ for suffix, _key, get_cmd, _set in WRITABLE_SWITCHES: ...
 ## 备注
 
 - 表驱动的**未覆盖面**正是模块最大风险的来源：表只锁住了"宽度"，没锁住"跨表后缀唯一性"（两张表同后缀会在扁平的 `settings` 字典里静默互相覆盖，`coordinator.py:92-101`）与"实体集与 legacy 清理表不相交"（`__init__.py:146-150`）。这两条应补进同一份 AST 测试。
-- Option A 的一个副作用值得记录：`Ef50ConfigSwitch` 与 `Ef50ConfigSelect` 都保存了 `_get_cmd`（`switch.py:75`、`select.py:71`）却从不使用——因为回读被上移到协调器。这是表驱动的"列语义漂移"：该列对装配无用、对轮询有用（`coordinator.py:92-101` 用它发 GET），但被错误地也传进了实体构造。
+- Option A 的一个副作用值得记录：`Ef50ConfigSwitch` 与 `Ef50ConfigSelect` 都保存了 `_get_cmd`（`switch.py:72`、`select.py:71`）却从不使用——因为回读被上移到协调器。这是表驱动的"列语义漂移"：该列对装配无用、对轮询有用（`coordinator.py:92-101` 用它发 GET），但被错误地也传进了实体构造。

@@ -6,9 +6,11 @@ type: module-design
 
 description: "pjctl-transport 是一个刻意做成「可脱离 Home Assistant 单测」的传输层：单类 EpsonApi 承载认证子层（挑战解析 + nonce 缓存 + 摘要头合成）、传输子层（请求封装 + 四类异常映射）、命令子层（34 个语义方法，读→None / 写→上抛的不对称契约），以及对焦闭环算法。核心数据模型只有三个实例字段（session 所有权、认证三元组、nonce 计数）与一个跨调用延续的算法上下文（对焦目标与脉冲预算）。对外接口就是这 36 个公开协程方法，其中 `request()` 同时是内部隧道与对外逃生门。"
 
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 
 ---
+
+> 2026-12-04 事实修正（AGENTS.md §3.1）：同步 0.0.5 自动对比度实体移除及相关计数/引用；证据：`custom_components/epson_ef/switch.py:28-50`、`custom_components/epson_ef/__init__.py:162-171`、`custom_components/epson_ef/api.py:617-626`。本次未重生成整体架构。
 
 # 模块设计：pjctl-transport（固件 pjctl 传输层）
 
@@ -301,12 +303,12 @@ flowchart LR
 
 |名称|描述|调用方|提供方|请求参数|返回参数|
 |-|-|-|-|-|-|
-|`request`|任意命令透传（也是所有高层方法的底座）|`button.py:128`、`select.py:107`、`switch.py:106`、`services.py:64`|`EpsonApi`|`cmd_id, params, timeout`|`dict`|
+|`request`|任意命令透传（也是所有高层方法的底座）|`button.py:128`、`select.py:107`、`switch.py:103`、`services.py:64`|`EpsonApi`|`cmd_id, params, timeout`|`dict`|
 |`probe_state`|电源态判定|`coordinator.py:43`、`media_player.py:154`|`EpsonApi`|`verify: bool=True`|`(str, tuple[int,int]\|None)`|
 |`wait_for_state`|限时确认目标态|`media_player.py:167`|`EpsonApi`|`target: str, timeout_s: float=10.0`|`bool`|
 |`get_raw`|通用读（返回原始串）|`coordinator.py:85/93/98/102`|`EpsonApi`|`cmd_id, params`|`str \| None`|
 |`get_product_name` / `get_serial_number` / `get_standby_mode`|身份与模式读|`__init__.py:60/173`、`config_flow.py:40/78`、`coordinator.py:121/130`|`EpsonApi`|—|`str \| None`|
-|`set_standby_mode` / `set_light_output` / `set_ambient_light` / `set_ambient_brightness` / `set_ambient_mode` / `set_test_pattern` / `set_color_gain` / `set_refresh_timer` / `set_auto_contrast`|九类写命令|`select.py:157/213`、`number.py:126/213/389/452`、`switch.py:173/234/294`|`EpsonApi`|各自业务参数|`None`|
+|`set_standby_mode` / `set_light_output` / `set_ambient_light` / `set_ambient_brightness` / `set_ambient_mode` / `set_test_pattern` / `set_color_gain` / `set_refresh_timer` / `set_auto_contrast`|九类写命令|`select.py:157/213`、`number.py:126/213/389/452`、`switch.py:170/229`（`set_auto_contrast` 仅供工具）|`EpsonApi`|各自业务参数|`None`|
 |`send_keyevent`|按键注入|`media_player.py:141`、`services.py:54`|`EpsonApi`|`keycode: int`|`None`|
 |`goto_focus`|对焦绝对定位|`number.py:290`|`EpsonApi`|`target: int`|`int \| None`|
 |`close`|释放自身 session|`__init__.py:175/192/219`、`config_flow.py:44/82`|`EpsonApi`|—|`None`|
@@ -360,7 +362,7 @@ flowchart LR
 
 ### 设计哲学
 
-- **"可脱离 HA 单测"优先于"复用 HA 工具"**：文件头明示无 HA import（`api.py:1-3`），代价是丢失 HA 的 `async_timeout`/`aiohttp_client` 会话复用，收益是 73 个测试可在纯 Python 环境跑（`python3 -m unittest discover -s tests` → 73 tests OK）。
+- **"可脱离 HA 单测"优先于"复用 HA 工具"**：文件头明示无 HA import（`api.py:1-3`），代价是丢失 HA 的 `async_timeout`/`aiohttp_client` 会话复用，收益是 76 个测试可在纯 Python 环境跑（`python3 -m unittest discover -s tests` → 76 tests OK）。
 - **"失败分类"优先于"失败重试"**：模块内只有 401 一处重试，其余一律上抛或降级为 None。原因是固件是单线程 NanoHTTPD，盲目重试会放大拥塞。
 - **"闭环在客户端"优先于"假设固件能力"**：对焦定位是唯一主动实现控制算法的地方（`api.py:544-584`），因为固件明确没有绝对定位命令（`const.py:108-118` 记录了两次真机复测的纠正）。
 

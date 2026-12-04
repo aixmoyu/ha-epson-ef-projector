@@ -1,6 +1,7 @@
+# 2026-12-04 事实修正：移除自动对比度实体节点，校正受影响的计数与引用；证据见 switch.py:28-50、__init__.py:162-171、api.py:617-626。
 # entity-platforms 模块功能树
 # project: ha-epson-ef-projector
-# base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+# base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 # scope: custom_components/epson_ef/{media_player,sensor,select,binary_sensor,button,switch,number}.py
 # 说明: 叶子为 function(业务能力), 二级 directory 按平台类别组织; 类名/方法名不入树。
 
@@ -178,7 +179,7 @@
 - id: '3'
   type: directory
   name: 画面设置
-  description: 投影画面与光源的可写设置：光源亮度、投影方式、投影偏好、色温、动态对比度、RGB 色彩增益、自动对比度，以及 6 个 0/1 型自动校正开关。
+  description: 投影画面与光源的可写设置：光源亮度、投影方式、投影偏好、色温、动态对比度、RGB 色彩增益，以及 6 个 0/1 型自动校正开关。
   children:
   - id: '301'
     type: function
@@ -272,22 +273,6 @@
       name: 并发读改写丢更新约束
       description: 两个通道并发写时，后写者基于旧的另外两个通道值覆盖整串，可能丢掉先写者的通道值；实体层无锁、无版本校验。
 
-  - id: '307'
-    type: function
-    name: 启用自动对比度
-    description: 开关引擎侧自动对比度（CONFIG_SET_AUTO_CONTRAST）；读通路在 HB71 上 FAIL，实体为纯写 + 本地记忆。
-    depends_on: []
-    node_context:
-      keywords: ["auto_contrast", "write_only", "assumed_state"]
-      code_mapping:
-        - "custom_components/epson_ef/switch.py:188-246"
-        - "custom_components/epson_ef/api.py:623-632"
-    children:
-    - id: '30701'
-      type: function_constraint
-      name: 写成功不等于效果可见
-      description: 写 0/1 均回 SUCCESS，但实机对比观察不到明显差异，读通路 GET_AUTO_CONTRAST 带参仍 FAIL；实体只声明"已下发"，不声明"已生效"。
-
   - id: '308'
     type: function
     name: 配置自动校正与环境感应开关
@@ -297,7 +282,7 @@
       keywords: ["config_switch", "binary_setting", "same_value_writeback"]
       code_mapping:
         - "custom_components/epson_ef/const.py:53-66"
-        - "custom_components/epson_ef/switch.py:56-117"
+        - "custom_components/epson_ef/switch.py:53-114"
         - "custom_components/epson_ef/coordinator.py:92-96"
     children:
     - id: '30801'
@@ -372,7 +357,7 @@
     node_context:
       keywords: ["test_pattern", "agpattern", "factory_pattern"]
       code_mapping:
-        - "custom_components/epson_ef/switch.py:249-304"
+        - "custom_components/epson_ef/switch.py:185-241"
         - "custom_components/epson_ef/const.py:179-183"
         - "custom_components/epson_ef/api.py:420-430"
     children:
@@ -394,7 +379,7 @@
     node_context:
       keywords: ["ambient_light", "welcome_light", "touch_light"]
       code_mapping:
-        - "custom_components/epson_ef/switch.py:120-185"
+        - "custom_components/epson_ef/switch.py:117-182"
         - "custom_components/epson_ef/const.py:135-142"
         - "custom_components/epson_ef/api.py:387-398"
     children:
@@ -528,7 +513,7 @@
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 全局功能树映射（见 architecture_views/function_tree.yml）
-#   本模块参与的全局 function 节点 id: 133, 134, 41, 42, 43, 44, 51, 52, 53, 54, 55, 56, 61, 62, 71, 72, 73
+#   本模块参与的全局 function 节点 id: 133, 134, 41, 42, 43, 44, 51, 52, 53, 55, 56, 61, 62, 71, 72, 73
 #   说明: 本文件描述模块内能力结构; 全局文件按业务能力重组并携带 module_refs,
 #         两者通过上述 id 对齐, 模块边界不因合并而改变。
 # ─────────────────────────────────────────────────────────────────────────────

@@ -1,7 +1,7 @@
 # ════════════════════════════════════════════════════════════════════════════
 # 模块功能树 — entry-core
 # project: "ha-epson-ef-projector"
-# base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+# base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 # 范围: custom_components/epson_ef/{__init__.py,config_flow.py,diagnostics.py,
 #       services.py} = 221 + 132 + 39 + 102 = 494 行
 # 结构: 顶层节点列表 (R1); directory → function → point/spec/constraint

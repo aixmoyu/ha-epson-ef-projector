@@ -2,8 +2,10 @@
 project: "ha-epson-ef-projector"
 type: process-view
 description: "单一 HA 事件循环内三方协作：一个 DataUpdateCoordinator 定时轮询协程、7 个实体平台的嵌入式回调、以及被 HTTP 调用的固件 pjctl 服务（NanoHTTPD 单线程）。全部交互为 await 串行化的请求-响应，无消息总线；跨单元一致性靠「写后乐观改内存 + 慢速诊断轮询回读 + 无读通路项用 RestoreEntity/assumed_state」，全仓仅电源路径有一把 asyncio.Lock，其余写操作无并发保护。"
-base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
+base_commit: d9c2d8d7e4a2bd018aecdcd71583582fa3b180ec
 ---
+
+> 2026-12-04 事实修正（AGENTS.md §3.1）：同步 0.0.5 自动对比度实体移除及相关计数/引用；证据：`custom_components/epson_ef/switch.py:28-50`、`custom_components/epson_ef/__init__.py:162-171`、`custom_components/epson_ef/api.py:617-626`。本次未重生成整体架构。
 
 # 进程视图（跨单元运行时协作）
 
@@ -19,7 +21,7 @@ base_commit: 23e9f32fda402d6ae6a549425acdcafecbcfa95a
 | GP-002 | 开关机状态感知 | `Ef50MediaPlayer` ↔ `EpsonApi` ↔ 固件 | 锁串行化（`asyncio.Lock`）+ 主动确认轮询 | 强一致（动作前 probe、动作后 `wait_for_state` 确认） | §5.1 |
 | GP-003 | 对焦闭环定位 | `Ef50FocusNumber` ↔ `EpsonApi.goto_focus` ↔ 固件马达 | 开环脉冲 + 闭环回读（连续移动/定时/OFF/POS 回读） | 强一致（每次循环回读 POS，误差 ≤3） | §5.2 |
 | GP-004 | 可读设置写入与收敛 | `Ef50ConfigSwitch`/`Ef50ConfigSelect`/`Ef50LightOutputNumber` ↔ `EpsonApi` ↔ 固件 | 乐观写内存 + 可选立即 refresh | 最终一致（下一轮诊断轮询覆盖） | §5.4 |
-| GP-005 | 无读通路设置写入（氛围灯/自动对比度/测试图案/静音） | 对应实体 ↔ `EpsonApi` ↔ 固件 | 纯单向写 + 本地记忆 | 无收敛（assumed_state，仅本地记忆） | §5.4 |
+| GP-005 | 无读通路设置写入（氛围灯/测试图案/静音） | 对应实体 ↔ `EpsonApi` ↔ 固件 | 纯单向写 + 本地记忆 | 无收敛（assumed_state，仅本地记忆） | §5.4 |
 | GP-006 | 任意命令透传（调试服务） | `services.raw_request` ↔ `EpsonApi` ↔ 固件 | 请求-响应 + 事件回传 | 最弱（失败仅写事件，不重试） | §3.1 |
 | GP-007 | 启动装配与不可达降级 | `async_setup_entry` ↔ `EpsonApi` ↔ HA 配置项 | 同步 await + 异常上抛 `ConfigEntryNotReady` | 强一致（setup 失败即整体回滚） | §2 |
 
@@ -65,8 +67,8 @@ graph LR
 | `Ef50MediaPlayer._key` | `EpsonApi.send_keyevent` | 同上 | 10s | 401 时重取 Digest challenge 重试 1 次 | 三类异常分别转 `HomeAssistantError`（不可达/未执行/未知） | `custom_components/epson_ef/media_player.py:139-149`; `custom_components/epson_ef/api.py:180-214` |
 | `Ef50MediaPlayer._probe` / `_wait_and_reconcile` | `EpsonApi.probe_state` / `wait_for_state` | 同上（1s 间隔轮询） | 单次 probe ≈ 最长 15s；`timeout_s=10` 预算 | 不重试，超期返回 `False` | 确认失败 → `async_request_refresh()` 回落到协调器真值 | `custom_components/epson_ef/media_player.py:151-176`; `custom_components/epson_ef/api.py:278-293` |
 | `Ef50LightOutputNumber` / `Ef50RefreshTimerNumber` / `Ef50ColorGainNumber` / `Ef50FocusNumber` setters | `EpsonApi.set_*` / `goto_focus` | 同上 | 10s（对焦为多次 10s） | 仅 Digest 重试 | `EpsonApiError` → `HomeAssistantError`，本地值保持不变 | `custom_components/epson_ef/number.py:123-133`, `:210-220`, `:282-301`, `:379-396` |
-| `Ef50ConfigSwitch._write` / `Ef50ConfigSelect.async_select_option` | `EpsonApi.request`（`CONFIG_SET_*`） | 同上 | 10s | 仅 Digest 重试 | 捕获 `Exception` 转 `HomeAssistantError` | `custom_components/epson_ef/switch.py:104-111`; `custom_components/epson_ef/select.py:104-113` |
-| 乐观写实体（氛围灯 ×3、自动对比度、测试图案、氛围亮度、氛围模式、静音） | `EpsonApi.set_ambient_light` / `set_auto_contrast` / `set_test_pattern` / `send_keyevent` | 同上 | 10s | 仅 Digest 重试 | 失败抛错且**不翻转**本地状态（状态只在写成功后改） | `custom_components/epson_ef/switch.py:171-179`, `:232-240`, `:292-300`; `custom_components/epson_ef/number.py:449-452`; `custom_components/epson_ef/select.py:152-162` |
+| `Ef50ConfigSwitch._write` / `Ef50ConfigSelect.async_select_option` | `EpsonApi.request`（`CONFIG_SET_*`） | 同上 | 10s | 仅 Digest 重试 | 捕获 `Exception` 转 `HomeAssistantError` | `custom_components/epson_ef/switch.py:101-108`; `custom_components/epson_ef/select.py:104-113` |
+| 乐观写实体（氛围灯 ×3、测试图案、氛围亮度、氛围模式、静音） | `EpsonApi.set_ambient_light` / `set_test_pattern` / `send_keyevent` | 同上 | 10s | 仅 Digest 重试 | 失败抛错且**不翻转**本地状态（状态只在写成功后改） | `custom_components/epson_ef/switch.py:168-176`, `:229-237`; `custom_components/epson_ef/number.py:449-452`; `custom_components/epson_ef/select.py:152-162` |
 | `Ef50Button.async_press` | `EpsonApi.request` | 同上 | 10s | 仅 Digest 重试 | `EpsonApiError` → `HomeAssistantError`；实体 `available` 恒为 `True` | `custom_components/epson_ef/button.py:123-132` |
 | `services.send_key` / `raw_request` | `EpsonApi.send_keyevent` / `request` | 同上 | 10s | 仅 Digest 重试 | `raw_request` 吞掉所有异常写进事件（`services.py:63-70`）；`send_key` 直接上抛 | `custom_components/epson_ef/services.py:43-70` |
 | `async_setup_entry` | `EpsonApi.get_product_name` / `get_serial_number` / `coordinator.async_config_entry_first_refresh` | 同上 | 10s 每条 | 无 | 见下方"降级实测" | `custom_components/epson_ef/__init__.py:170-193` |
@@ -120,7 +122,7 @@ graph LR
 
 | 通道 | 分区/并发 | 保留/缓冲 | 生产者 | 消费者 | 消费保障 | 备注 |
 |-|-|-|-|-|-|-|
-| `Ef50Coordinator.data`（dict） | 单协程写入（轮询）+ 多协程就地 mutate（实体） | 保留至下次轮询覆盖；`diag`/`settings` 靠 carry-forward 跨周期存活 | `coordinator.py:37-154`；`number.py:129`, `switch.py:109`, `select.py:110`, `media_player.py:162` | 所有 `CoordinatorEntity` 的 property | 无锁、无版本号、无 CAS；后写覆盖先写 | 事实上的进程内"共享寄存器"，详见 §4 风险 |
+| `Ef50Coordinator.data`（dict） | 单协程写入（轮询）+ 多协程就地 mutate（实体） | 保留至下次轮询覆盖；`diag`/`settings` 靠 carry-forward 跨周期存活 | `coordinator.py:37-154`；`number.py:129`, `switch.py:106`, `select.py:110`, `media_player.py:162` | 所有 `CoordinatorEntity` 的 property | 无锁、无版本号、无 CAS；后写覆盖先写 | 事实上的进程内"共享寄存器"，详见 §4 风险 |
 | HA 状态机/实体监听器（`CoordinatorEntity`） | HA 事件循环串行派发 | HA 自身维护 | coordinator 刷新完成、`async_write_ha_state()` | HA 前端、自动化、recorder | 由 HA 核心保证（框架行为，本仓库内不可验证：环境无 `homeassistant` 包，`python3 -c "import homeassistant"` 失败） | 集成只调用 `async_write_ha_state()`（如 `media_player.py:163`, `number.py:132`） |
 | `epson_ef_response`（HA bus 事件） | 全局广播 | 无缓冲、即发即弃 | `services.py:67-70` | 仓库内**无订阅者** | 最多一次 | 调试用；payload 见 §3.2 |
 
@@ -158,8 +160,8 @@ graph LR
 
 | 场景 | 策略 | 实现方式 | 适用流程 |
 |-|-|-|-|
-| 可读设置写入（光源亮度/刷新定时器/投影方式/色温/动态对比度/投影偏好/色彩增益/配置开关） | **乐观写内存 + 慢轮询回读收敛** | 写成功后 `coordinator.data["settings"][suffix] = value`（`number.py:129-131`, `switch.py:109-110`, `select.py:110-111`），随后（部分实体）`await coordinator.async_request_refresh()`；下一轮诊断轮询用固件真值 `merged.update(settings)` 覆盖（`coordinator.py:116-119`） | GP-004 |
-| 无读通路项（氛围灯开/关/亮度/模式、自动对比度、测试图案、静音） | **纯本地记忆，不收敛** | 写成功后翻本地属性 + `async_write_ha_state()`（`switch.py:178-179`, `number.py:452`, `select.py:162`, `media_player.py:215-216`）；`assumed_state = True`（`switch.py:166-169`, `number.py:444-447`, `select.py:147-150`）；跨重启恢复用 `RestoreEntity.async_get_last_state()`（`switch.py:158-164`, `number.py:433-442`, `select.py:141-145`, `media_player.py:75-81`） | GP-005 |
+| 可读设置写入（光源亮度/刷新定时器/投影方式/色温/动态对比度/投影偏好/色彩增益/配置开关） | **乐观写内存 + 慢轮询回读收敛** | 写成功后 `coordinator.data["settings"][suffix] = value`（`number.py:129-131`, `switch.py:106-107`, `select.py:110-111`），随后（部分实体）`await coordinator.async_request_refresh()`；下一轮诊断轮询用固件真值 `merged.update(settings)` 覆盖（`coordinator.py:116-119`） | GP-004 |
+| 无读通路项（氛围灯开/关/亮度/模式、测试图案、静音） | **纯本地记忆，不收敛** | 写成功后翻本地属性 + `async_write_ha_state()`（`switch.py:175-176`, `number.py:452`, `select.py:162`, `media_player.py:215-216`）；`assumed_state = True`（`switch.py:163-166`, `number.py:444-447`, `select.py:147-150`）；跨重启恢复用 `RestoreEntity.async_get_last_state()`（`switch.py:155-161`, `number.py:433-442`, `select.py:141-145`, `media_player.py:75-81`） | GP-005 |
 | 电源状态（唯一的强一致写） | **动作前 probe → 盲发 toggle → 动作后确认轮询 → 未确认则回落刷新** | `async_turn_on/off` 先 `_probe()` 再发 `KEYCODE_POWER`，然后 `wait_for_state(target, 10s)`；超期 `async_request_refresh()`（`media_player.py:178-199`, `:165-176`） | GP-002 |
 | 对焦绝对定位（固件无 set-absolute） | **开环脉冲 + 闭环回读** | 回读 POS → 算余量 → `MAX/MIN` 连续移动 → `sleep(余量/65)` → `OFF` → 再回读，最多 14 次，容差 3（`api.py:544-584`；常量 `const.py:124-133`） | GP-003 |
 | 并发控制 | **几乎无**：全仓仅 1 把 `asyncio.Lock`（电源路径），无 `Semaphore`、无全局写锁、无请求队列 | `self._power_lock = asyncio.Lock()`（`media_player.py:73`），只包住 `async_turn_on`/`async_turn_off`（`:180`, `:192`） | GP-002 有保护；GP-001/003/004/005/006 **无保护** |
@@ -169,7 +171,7 @@ graph LR
 
 ### 4.2 补偿操作清单
 
-**不适用**：本集成未使用 Saga/补偿事务。写失败的直接后果是"抛错给用户 + 本地值不翻转"（`switch.py:174-177`, `number.py:291-292`），没有回滚动作；唯一带"兜底"语义的是对焦的 `try/finally` 强制发 `OFF`（`api.py:573-582`），它属于**安全兜底**而非业务补偿。
+**不适用**：本集成未使用 Saga/补偿事务。写失败的直接后果是"抛错给用户 + 本地值不翻转"（`switch.py:171-174`, `number.py:291-292`），没有回滚动作；唯一带"兜底"语义的是对焦的 `try/finally` 强制发 `OFF`（`api.py:573-582`），它属于**安全兜底**而非业务补偿。
 
 ### 4.3 一致性机制的三处关键设计痕迹
 
@@ -378,18 +380,18 @@ sequenceDiagram
     API->>FW: POST（10s，401 重试 1 次）
     alt 成功
         FW-->>API: resultCode=0
-        EN->>CD: setdefault("settings")[suffix] = value<br/>number.py:129 / switch.py:109 / select.py:110
+        EN->>CD: setdefault("settings")[suffix] = value<br/>number.py:129 / switch.py:106 / select.py:110
         EN->>EN: async_write_ha_state()（UI 立即更新）
         opt 有读通路的实体
             EN->>CO: await async_request_refresh()<br/>number.py:133/220/301/396, select.py:113/164
             CO->>FW: 下一轮（若不在诊断周期则只更新 state）
         end
-        Note over EN: Ef50ConfigSwitch / 氛围灯 / 自动对比度 / 测试图案<br/>不发 refresh（switch.py:104-111, :171-179, :232-240, :292-300）
+        Note over EN: Ef50ConfigSwitch / 氛围灯 / 测试图案<br/>不发 refresh（switch.py:101-108, :171-179, :229-237）
     else 失败
         FW-->>API: FAIL / 超时 / 网络错
         API-->>EN: EpsonApiError
         EN-->>U: HomeAssistantError
-        Note over EN,CD: 本地状态不翻转（switch.py:174-177）<br/>→ UI 与设备保持一致的老值
+        Note over EN,CD: 本地状态不翻转（switch.py:171-174）<br/>→ UI 与设备保持一致的老值
     end
 ```
 
@@ -401,9 +403,9 @@ sequenceDiagram
 | `Ef50RefreshTimerNumber` | `settings.refresh_timer` | 同上 | `number.py:189-220` |
 | `Ef50ColorGainNumber` ×3 | `diag.color_gain`（共享三元组） | 乐观写 + refresh；**三通道共享一条 GET**，写为"读-改-写整串" | `number.py:351-396`, `:370-377` |
 | `Ef50ConfigSelect` | `settings.<suffix>` | 乐观写 + refresh | `select.py:92-107` |
-| `Ef50ConfigSwitch` | `settings.<suffix>` | 乐观写，**不发 refresh** → 最迟等下一个诊断周期（≤12 轮 ≈180s） | `switch.py:90-111` |
+| `Ef50ConfigSwitch` | `settings.<suffix>` | 乐观写，**不发 refresh** → 最迟等下一个诊断周期（≤12 轮 ≈180s） | `switch.py:87-108` |
 | `Ef50FocusNumber` | `settings.focus_position`（**仅诊断周期更新**） | 闭环回读 + 写回 settings + refresh | `number.py:262-301` |
-| `Ef50AmbientLightSwitch` ×3 / `Ef50AutoContrastSwitch` / `Ef50TestPatternSwitch` / `Ef50AmbientBrightnessNumber` / `Ef50AmbientModeSelect` / media_player 静音 | **无** | 仅本地记忆 + `assumed_state=True`（静音无 `assumed_state`，用 RestoreEntity） | `switch.py:158-179`, `:219-240`, `:279-300`; `number.py:433-452`; `select.py:141-162`; `media_player.py:75-81`, `:207-216` |
+| `Ef50AmbientLightSwitch` ×3 / `Ef50TestPatternSwitch` / `Ef50AmbientBrightnessNumber` / `Ef50AmbientModeSelect` / media_player 静音 | **无** | 仅本地记忆 + `assumed_state=True`（静音无 `assumed_state`，用 RestoreEntity） | `switch.py:155-176`, `:216-237`; `number.py:433-452`; `select.py:141-162`; `media_player.py:75-81`, `:207-216` |
 
 ---
 
@@ -411,7 +413,7 @@ sequenceDiagram
 
 | 横切关注点 | 实现规范 | 传播方式 | 采样/策略 |
 |-|-|-|-|
-| 设备身份（跨实体/跨重启/跨改 IP） | 序列号优先，`CONFIG_GET_PJ_SNO` params="1"（`api.py:302-315`）；拿不到则钉死首个 `host:port` | 写入 HA `Store`（key `epson_ef.<entry_id>.identity`，`__init__.py:53-56`），再作为 `base_id` 广播给全部实体 `unique_id`（如 `number.py:90`, `switch.py:78`, `select.py:75`）与 `DeviceInfo.identifiers`（`media_player.py:88-93`） | 每次 setup 读一次；仅在新建/迁移时写（`__init__.py:56-76`） |
+| 设备身份（跨实体/跨重启/跨改 IP） | 序列号优先，`CONFIG_GET_PJ_SNO` params="1"（`api.py:302-315`）；拿不到则钉死首个 `host:port` | 写入 HA `Store`（key `epson_ef.<entry_id>.identity`，`__init__.py:53-56`），再作为 `base_id` 广播给全部实体 `unique_id`（如 `number.py:90`, `switch.py:75`, `select.py:75`）与 `DeviceInfo.identifiers`（`media_player.py:88-93`） | 每次 setup 读一次；仅在新建/迁移时写（`__init__.py:56-76`） |
 | 身份迁移 | 旧 `host:port` → 新 `base_id` 时改实体与设备 registry | 实体 `unique_id` 前缀替换 + `device_registry.async_update_device(new_identifiers=...)`（`__init__.py:79-120`），并清理被取代的孤儿实体（`:123-163`） | 每次 setup 无条件执行（幂等：`if old_id == new_id: return`，`:83-84`） |
 | 认证上下文（Digest） | nonce/realm/qop 缓存在 `EpsonApi._auth`，`nc` 单调整数 | 进程内实例状态，不跨实例传播；401 时刷新并重试一次（`api.py:180-204`）；超时/网络错时清除缓存（`api.py:207-214`） | 无过期时间，靠 401 驱动刷新 |
 | 错误分类（跨层语义） | 4 类异常：`Unavailable` / `CommandFailed` / `Timeout` / 通用 `EpsonApiError`（`api.py:40-61`） | 传输层抛出 → 协调器映射为 `UpdateFailed`（`coordinator.py:44-49`）→ 实体映射为 `HomeAssistantError`（`media_player.py:142-149`）或 `None`+carry-forward（`api.py:340-351`） | `get_raw` 一律吞成 `None`；setter 一律上抛 |
@@ -426,13 +428,13 @@ sequenceDiagram
 | ID | 风险 | 事实与证据 |
 |-|-|-|
 | R-01 | **单轮轮询可远超轮询间隔** | 诊断轮 32 次串行 HTTP（17 diag + 6 switch + 3 select + light_output/refresh_timer/focus_range/focus_pos/product/standby_mode）各 10s 上限，且 `_async_update_data` 无聚合超时（`coordinator.py:59-132`）。最坏 ≈320s，而 `update_interval` 默认 15s（`const.py:11`）→ 慢周期内所有实体的 `async_request_refresh` 与下一轮定时全部排队 |
-| R-02 | **写操作无并发保护（除电源）** | 全仓仅 `media_player.py:73` 一把 `asyncio.Lock`；`number/switch/select/button/services` 的写路径均直接 `await api.request`（如 `number.py:126`, `switch.py:106`, `select.py:107`, `button.py:128`, `services.py:64`），无 `Semaphore`、无写队列 |
+| R-02 | **写操作无并发保护（除电源）** | 全仓仅 `media_player.py:73` 一把 `asyncio.Lock`；`number/switch/select/button/services` 的写路径均直接 `await api.request`（如 `number.py:126`, `switch.py:103`, `select.py:107`, `button.py:128`, `services.py:64`），无 `Semaphore`、无写队列 |
 | R-03 | **色彩增益"读-改-写"竞态** | 三通道共享一条 GET，写入是"取当前三元组→替换单通道→写整串"（`number.py:381-389`）。两个通道并发写会读到同基线，后写覆盖先写 → 丢一次修改。实体无锁（`number.py:379`） |
 | R-04 | **对焦无重入保护 + 与轮询争用固件** | `goto_focus` 循环内无锁（`api.py:561-583`），并发两次定位会交错 `MAX/MIN/OFF`；且 sleep 期间（最长 2.0s + 0.45s/轮）协调器可插进来发 33 条读命令（`coordinator.py:59`），而固件是单线程 NanoHTTPD（引擎查询挂起会阻塞整个服务） |
 | R-05 | **确认超时不是硬上限** | `wait_for_state` 先 probe 再判 deadline（`api.py:284-292`），单次 probe 最长 15s（10s+5s），`timeout_s=10` 实际可跑到 ~25s；`_POWER_CONFIRM_TIMEOUT=10`（`media_player.py:27`）因此是软预算 |
 | R-06 | **`finally` 未 shield，马达可能不停** | 取消时 `finally` 内 `await focus_move_stop()`（`api.py:575-582`）未用 `asyncio.shield`；HA 二次取消/关停超时仍可能跳过 `OFF`，留下持续移动的马达 |
-| R-07 | **共享字典就地 mutate，无版本/无拷贝** | 实体直接改 `coordinator.data`（`media_player.py:162`, `number.py:129`, `switch.py:109`, `select.py:110`），协调器同时读取它做 merge（`coordinator.py:117`, `:125`）。dict 就地写不是原子的"快照替换"，语义上绕过了 HA「data 应整体替换」的约定 |
-| R-08 | **乐观值可长期偏离真值** | `Ef50ConfigSwitch` 写入后不发 refresh（`switch.py:104-111`），要等诊断周期（≤12 轮）才回读；待机期间整段 settings 不刷新（`coordinator.py:61` 门控），乐观值可持续偏离 |
+| R-07 | **共享字典就地 mutate，无版本/无拷贝** | 实体直接改 `coordinator.data`（`media_player.py:162`, `number.py:129`, `switch.py:106`, `select.py:110`），协调器同时读取它做 merge（`coordinator.py:117`, `:125`）。dict 就地写不是原子的"快照替换"，语义上绕过了 HA「data 应整体替换」的约定 |
+| R-08 | **乐观值可长期偏离真值** | `Ef50ConfigSwitch` 写入后不发 refresh（`switch.py:101-108`），要等诊断周期（≤12 轮）才回读；待机期间整段 settings 不刷新（`coordinator.py:61` 门控），乐观值可持续偏离 |
 | R-09 | **session 生命周期缺口** | `_ensure_session` 在 `close()` 后仍可重建 session（`api.py:93-97` 不检查 `_owns_session`/已卸载），卸载后到达的迟到协程会新建一个永不关闭的 session；`_owns_session` 在 `close()` 中不复位（`api.py:87-90`） |
 | R-10 | **Digest nonce 竞争** | `_nc` 递增是同步的（`api.py:125`，注释承认并发安全意图），但 `_update_auth` 会把 `_nc` 归零（`api.py:111`），`_clear_auth` 会在**任一**协程超时/网络错时清空缓存（`api.py:208`, `:213`）→ 并发场景下其它协程可能用旧 nonce 触发 401 链，最坏走到 `EpsonApiError("digest authentication failed")`（`api.py:216`） |
 | R-11 | **`ConfigEntryNotReady` 的显式分支不可达** | `__init__.py:172-176` 依赖 `get_product_name` 抛错，但该方法吞掉所有 `EpsonApiError` 返回 `None`（`api.py:295-300`）→ 该分支是死代码，实际降级依赖协调器首刷（`__init__.py:189-193`） |

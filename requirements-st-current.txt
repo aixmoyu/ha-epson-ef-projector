@@ -1,0 +1,3 @@
+# Python >=3.14.2; official HA fixtures and their matching runtime.
+pytest-homeassistant==2026.12.2
+pytest-timeout==2.4.0

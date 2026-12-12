@@ -1,0 +1,283 @@
+# project: "ha-epson-ef-projector"
+# type: "view"
+# description: "设备配置、稳定身份、生命周期保护区、管理员调试与按键名脱敏，保留原有八个全局挂钩。"
+# source_ref: v0.1.0
+# source_state: committed
+# source_fingerprint: ea229bf8a20d3d9bae3e9b3de5031dfb83a912647a93e2080887083d45134ca3
+# verification_status: generated-unreviewed
+# independent_review: "skipped-by-user"
+- id: EC
+  type: directory
+  name: 设备接入与配置运维
+  description: 配置项生命周期、稳定身份、迁移、管理员调试及按键名脱敏入口。
+  children:
+  - id: EC-01
+    type: function
+    name: 配置投影仪连接
+    description: 产品非None后按serial或地址建立身份、检查重复并创建配置项，临时API在finally关闭。
+    depends_on: []
+    node_context:
+      keywords:
+      - ha_entry
+      - projector
+      - configuration
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/config_flow.py:37
+    global_function_refs:
+    - G-EC-01
+    children:
+    - id: EC-01-01
+      type: function_point
+      name: 检查新增连接与重复
+      description: host/port/name/轮询间隔表单；初次serial可缺失，以地址回退；产品/协议错误返回cannot_connect。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/config_flow.py:41
+        - custom_components/epson_ef/config_flow.py:68
+  - id: EC-02
+    type: function
+    name: 重新配置设备地址
+    description: 更新现有entry连接位置；已知serial时拒绝缺失或不同设备，通过后按监听器状态reload。
+    depends_on:
+    - EC-03
+    node_context:
+      keywords:
+      - ha_entry
+      - projector
+      - configuration
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/config_flow.py:80
+    global_function_refs:
+    - G-EC-02
+    children:
+    - id: EC-02-01
+      type: function_point
+      name: 核对已知身份与重复
+      description: expected优先Store.serial再无冒号entry.unique_id；缺serial与不同serial分别报错，检查其他条目重复。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/config_flow.py:97
+    - id: EC-02-02
+      type: function_point
+      name: 更新连接并触发重载
+      description: manager更新合并data及unique_id；changed且无监听时显式reload，否则由已注册监听器处理。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/config_flow.py:120
+        - custom_components/epson_ef/__init__.py:325
+  - id: EC-03
+    type: function
+    name: 维护稳定设备身份
+    description: 保存serial或最初地址前缀，发现serial后迁移本项实体/设备，成功后保存新身份和去重unique_id。
+    depends_on: []
+    node_context:
+      keywords:
+      - ha_entry
+      - projector
+      - configuration
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/__init__.py:81
+      - custom_components/epson_ef/__init__.py:129
+    global_function_refs:
+    - G-EC-03
+    children:
+    - id: EC-03-01
+      type: function_point
+      name: 固定身份并核对设备
+      description: setup读取不到serial可沿用expected；两者存在且不同才拒绝；无serial复用或首次保存地址identity。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/__init__.py:94
+        - custom_components/epson_ef/__init__.py:119
+    - id: EC-03-02
+      type: function_point
+      name: 迁移前缀并保留冲突重试
+      description: 按保存旧前缀迁移本项registry；冲突令失败且不写新Store身份，已成功项不回滚；消除冲突后可重试剩余。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/__init__.py:109
+        - custom_components/epson_ef/__init__.py:129
+        - tests/system/test_identity.py:56
+  - id: EC-04
+    type: function
+    name: 迁移历史配置与实体
+    description: v1转v2端口/字段；按实体域与后缀清理本项退役实体，历史替代不表示仍曝光旧项。
+    depends_on: []
+    node_context:
+      keywords:
+      - ha_entry
+      - projector
+      - configuration
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/__init__.py:70
+      - custom_components/epson_ef/__init__.py:179
+    global_function_refs:
+    - G-EC-04
+    children:
+    - id: EC-04-01
+      type: function_point
+      name: 迁移原生 API 配置
+      description: 仅v1分支固定port8080、移除enable_camera、版本2，保留其他data。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/__init__.py:70
+    - id: EC-04-02
+      type: function_point
+      name: 定向删除退役实体
+      description: 实体domain与base_id/当前host:port前缀组合完整unique_id，只遍历本项，不按显示名称。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/__init__.py:222
+        - custom_components/epson_ef/__init__.py:253
+  - id: EC-05
+    type: function
+    name: 加载与卸载设备集成
+    description: 装配API/协调器/七平台，在明确保护区处理异常和取消；正常unload失败保留资源，多项共享服务按末项注销。
+    depends_on:
+    - EC-03
+    - EC-04
+    node_context:
+      keywords:
+      - ha_entry
+      - projector
+      - configuration
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/__init__.py:270
+      - custom_components/epson_ef/__init__.py:329
+    global_function_refs:
+    - G-EC-05
+    children:
+    - id: EC-05-01
+      type: function_point
+      name: 释放产品与身份探测失败资源
+      description: 第一BaseException保护区覆盖产品/身份读取；产品None抛NotReady，异常和取消关闭API再重抛。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/__init__.py:276
+    - id: EC-05-02
+      type: function_point
+      name: 补偿后段装配失败资源
+      description: 第二保护区覆盖退役清理到监听注册；若已存上下文尝试卸平台，再嵌套finally停诊断/关API/移上下文；无其他项才注销服务。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/__init__.py:290
+        - custom_components/epson_ef/__init__.py:305
+        - tests/system/test_lifecycle.py:162
+        - tests/system/test_lifecycle.py:339
+    - id: EC-05-03
+      type: function_point
+      name: 保留卸载失败与其他配置项资源
+      description: 正常平台unload返回False不关活资源；成功先停诊断再close，其他项存在保留服务，末项注销。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/__init__.py:329
+        - tests/system/test_lifecycle.py:188
+        - tests/system/test_lifecycle.py:383
+    - id: EC-05-C01
+      type: function_constraint
+      name: 资源补偿限于保护区且不是持久化事务
+      description: coordinator构造在第二try外，清理自身异常可中断；补偿不恢复Store、注册表迁移或退役删除，不能宣称任意setup错误完整回滚。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/__init__.py:113
+        - custom_components/epson_ef/__init__.py:266
+        - custom_components/epson_ef/__init__.py:289
+        - custom_components/epson_ef/__init__.py:305
+  - id: EC-06
+    type: function
+    name: 调整状态刷新频率
+    description: options保存5至300秒轮询间隔，表单与setup均options优先于entry.data。
+    depends_on: []
+    node_context:
+      keywords:
+      - ha_entry
+      - projector
+      - configuration
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/config_flow.py:148
+      - custom_components/epson_ef/__init__.py:285
+    global_function_refs:
+    - G-EC-06
+  - id: EC-07
+    type: function
+    name: 发送调试命令与响应
+    description: 按已加载entry定位API，管理员包装键/原始命令服务；raw结果或request内异常发响应事件。
+    depends_on: []
+    node_context:
+      keywords:
+      - ha_entry
+      - projector
+      - configuration
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/services.py:23
+      - custom_components/epson_ef/services.py:47
+    global_function_refs:
+    - G-EC-07
+    children:
+    - id: EC-07-01
+      type: function_point
+      name: 授权并解析目标
+      description: 有user_id受管理员包装器约束，无user_id按注释放行；省略目标取首API，指定目标按registry所属entry查，不限media_player域。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/services.py:15
+        - custom_components/epson_ef/services.py:23
+        - custom_components/epson_ef/services.py:80
+    - id: EC-07-02
+      type: function_point
+      name: 转发请求并暴露结果
+      description: send_key名称或数字转码；raw捕获request内Exception，发entity_id/id/response，无request_id。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/services.py:51
+        - custom_components/epson_ef/services.py:64
+    - id: EC-07-C01
+      type: function_constraint
+      name: 原始通道不提供语义安全或隐私保证
+      description: 无命令白名单、语义锁和快照提交；事件无脱敏/持久投递/请求关联保证；目标解析和取消不保证转换事件。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/services.py:64
+        - custom_components/epson_ef/services.py:75
+  - id: EC-08
+    type: function
+    name: 导出脱敏诊断信息
+    description: 读取配置、身份、协调器状态与API缓存布尔状态，按host/base_id/serial键脱敏，不发固件请求。
+    depends_on: []
+    node_context:
+      keywords:
+      - ha_entry
+      - projector
+      - configuration
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/diagnostics.py:15
+      - custom_components/epson_ef/diagnostics.py:22
+    global_function_refs:
+    - G-EC-08
+    children:
+    - id: EC-08-01
+      type: function_point
+      name: 汇总并按键脱敏支持信息
+      description: 四类字典调用HA脱敏helper，nonce仅暴露缓存bool；可导出未加载entry的空状态。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/diagnostics.py:26
+        - tests/system/test_lifecycle.py:133
+        - tests/system/test_lifecycle.py:415
+    - id: EC-08-C01
+      type: function_constraint
+      name: 键名脱敏不等于任意字符串或 raw 事件脱敏
+      description: 未声明键中的身份字符串没有内容扫描承诺；raw事件另一路径无此helper。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/diagnostics.py:15
+        - custom_components/epson_ef/diagnostics.py:30
+        - custom_components/epson_ef/services.py:75

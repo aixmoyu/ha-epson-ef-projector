@@ -1,0 +1,275 @@
+# project: "ha-epson-ef-projector"
+# type: "view"
+# description: "验证协议、声明装配、真实 HA 生命周期、门禁及人工设备工具，保留已有全局功能挂钩。"
+# source_ref: v0.1.0
+# source_state: committed
+# source_fingerprint: ea229bf8a20d3d9bae3e9b3de5031dfb83a912647a93e2080887083d45134ca3
+# verification_status: generated-unreviewed
+# independent_review: "skipped-by-user"
+- id: VH-100
+  type: directory
+  name: 验证与设备排查
+  description: 离线回归、独立设备判据、真实 HA 系统测试、质量门禁及人工设备工具。
+  children:
+  - id: VH-101
+    type: function
+    name: 验证设备协议交互
+    description: 以假响应、独立冻结契约和真实本机 HTTP 验证认证、载荷、错误与设备状态。
+    depends_on: []
+    node_context:
+      keywords:
+      - protocol
+      - golden_contract
+      - digest
+      - device_model
+      code_mapping:
+      - tests/
+      - tests/support/
+      - tests/unit/test_protocol_reference.py:56
+    global_function_refs:
+    - G-VH-101
+    children:
+    - id: VH-101-01
+      type: function_point
+      name: 回放精确响应分支
+      description: 假会话记录请求并顺序提供响应，直接执行生产协议逻辑。
+      node_context:
+        code_mapping:
+        - tests/unit/test_api.py:39
+        - tests/unit/test_api.py:63
+        - tests/unit/test_api.py:121
+    - id: VH-101-02
+      type: function_point
+      name: 核对独立协议与真实 HTTP
+      description: 参考服务器不导入集成，按冻结 App/设备契约检查 Digest、路径、token、命令和值域。
+      node_context:
+        code_mapping:
+        - tests/support/projector.py:1
+        - tests/support/projector.py:300
+        - tests/unit/test_protocol_reference.py:39
+        - tests/unit/test_protocol_reference.py:65
+    - id: VH-101-03
+      type: function_point
+      name: 回放设备样本与状态场景
+      description: 只读 HB71 样本约束响应；虚拟时钟、延迟与丢ACK模型验证状态分支，不声明认证物理仿真。
+      node_context:
+        code_mapping:
+        - tests/unit/test_protocol_reference.py:22
+        - tests/unit/test_protocol_reference.py:270
+        - tests/fixtures/pjctl_contract.json:24
+        - tests/support/projector.py:29
+  - id: VH-102
+    type: function
+    name: 验证声明与实体装配
+    description: 核对冻结具名描述、三份翻译、稳定选项、35实体标识及写入失败和恢复行为。
+    depends_on: []
+    node_context:
+      keywords:
+      - catalog
+      - assembly
+      - identity
+      - restore
+      code_mapping:
+      - tests/
+      - tests/unit/test_const_contract.py:36
+      - tests/unit/test_state_and_entities.py:349
+      - tests/unit/test_entity_behaviors.py:21
+    global_function_refs:
+    - G-VH-102
+    children:
+    - id: VH-102-01
+      type: function_point
+      name: 核对实体动作与失败发布
+      description: HA接口使用替身，生产实体动作通过真实 HTTP 对独立模型核对；失败不发布新状态。
+      node_context:
+        code_mapping:
+        - tests/unit/test_entity_behaviors.py:21
+        - tests/unit/test_entity_behaviors.py:51
+  - id: VH-103
+    type: function
+    name: 验证故障恢复与设备身份
+    description: 控制取消、并发和迟到读取；以真实 HA 补充配置、身份、服务权限与生命周期契约。
+    depends_on: []
+    node_context:
+      keywords:
+      - cancellation
+      - recovery
+      - identity
+      - ha_lifecycle
+      code_mapping:
+      - tests/
+      - tests/system/
+      - tests/unit/test_review_fixes.py:27
+      - tests/system/test_lifecycle.py:31
+    global_function_refs:
+    - G-VH-103
+    children:
+    - id: VH-103-01
+      type: function_point
+      name: 控制故障交错与身份分支
+      description: 使用事件和必要替身执行生产代码；身份UT只抽取四个helper，配置流UT使用替身宿主。
+      node_context:
+        code_mapping:
+        - tests/unit/test_review_fixes.py:27
+        - tests/unit/test_review_fixes.py:344
+        - tests/unit/test_review_fixes.py:523
+        - tests/unit/test_coordinator_conditions.py:58
+    - id: VH-103-02
+      type: function_point
+      name: 验收真实 HA 生命周期
+      description: 真实 HA 加载完整集成与模拟投影仪，验证35实体、权限/事件/脱敏、注册表迁移、重载与失败清理；不等于真实硬件验收。
+      node_context:
+        code_mapping:
+        - tests/system/conftest.py:65
+        - tests/system/test_lifecycle.py:31
+        - tests/system/test_lifecycle.py:81
+        - tests/system/test_lifecycle.py:162
+        - tests/system/test_identity.py:14
+  - id: VH-104
+    type: function
+    name: 执行质量门禁
+    description: 执行完整 lint、离线回归、双 HA ST、9项定向变异及合并覆盖率证据门禁。
+    depends_on:
+    - VH-101
+    - VH-102
+    - VH-103
+    node_context:
+      keywords:
+      - ci
+      - mutation
+      - coverage
+      - ha_matrix
+      code_mapping:
+      - .github/workflows/
+      - requirements-dev.txt:1
+      - tools/check_mutations.py:19
+      - .coveragerc:1
+      - pytest.ini:3
+    global_function_refs:
+    - G-VH-104
+    children:
+    - id: VH-104-01
+      type: function_point
+      name: 检查源码与离线回归
+      description: Python3.13执行F/E9，目录含生产、UT、ST、tests/support和tools，再执行unittest。
+      node_context:
+        code_mapping:
+        - .github/workflows/tests.yml:15
+        - .github/workflows/tests.yml:18
+    - id: VH-104-02
+      type: function_point
+      name: 隔离双版本 HA 验收
+      description: Python3.12/HA2024.12.0与Python3.14/HA2026.12.2匹配依赖；ST优先加载匹配HA插件，避免httpx别名初始化顺序错误；UT/ST分进程避免伪包污染。
+      node_context:
+        code_mapping:
+        - .github/workflows/tests.yml:31
+        - .github/workflows/tests.yml:47
+        - .github/workflows/tests.yml:51
+        - tests/system/conftest.py:3
+    - id: VH-104-03
+      type: function_point
+      name: 检出定向回归变异
+      description: 9项哨兵在临时副本逐项执行，每项默认60秒；只有行为断言失败才计检出，不是全面变异率。
+      node_context:
+        code_mapping:
+        - tools/check_mutations.py:19
+        - tools/check_mutations.py:77
+        - tools/check_mutations.py:118
+    - id: VH-104-04
+      type: function_point
+      name: 保存并检查覆盖率证据
+      description: UT/ST显式合并并保留原始数据；先JSON后95%语句与分支机会合并总指标门禁，always尝试上传已有文件。
+      node_context:
+        code_mapping:
+        - .github/workflows/tests.yml:48
+        - .github/workflows/tests.yml:56
+        - .github/workflows/tests.yml:60
+        - .coveragerc:1
+    - id: VH-104-C02
+      type: function_constraint
+      name: 隔离默认测试收集
+      description: 默认pytest和pytest tests/仅收集unit；HA专属夹具限制在system，以专属配置显式启用并分进程执行。
+      node_context:
+        code_mapping:
+        - pytest.ini:3
+        - tests/system/pytest.ini:1
+        - tests/system/helpers.py:5
+  - id: VH-105
+    type: function
+    name: 排查设备状态与显式切换电源
+    description: 诊断默认只读，timeout/unavailable停批；只有显式toggle参数才追加一次盲电源键。
+    depends_on: []
+    node_context:
+      keywords:
+      - diagnostic
+      - readonly
+      - explicit_power
+      code_mapping:
+      - tools/
+      - tools/diagnose_state.py:21
+      - tools/diagnose_state.py:43
+      - tools/diagnose_state.py:64
+    global_function_refs:
+    - G-VH-105
+    children:
+    - id: VH-105-01
+      type: function_point
+      name: 报告只读诊断与显式副作用
+      description: 输出结构化success/timeout/unavailable等状态，失败退出1；显式--toggle-power可能开机或关机。
+      node_context:
+        code_mapping:
+        - tools/diagnose_state.py:21
+        - tools/diagnose_state.py:49
+        - tools/diagnose_state.py:58
+  - id: VH-106
+    type: function
+    name: 验证设备控制回环
+    description: 观察初态后进行信息读取、HOME、同值模式写和电源回环，尝试恢复初始电源并输出机器结果。
+    depends_on: []
+    node_context:
+      keywords:
+      - round_trip
+      - power
+      - restore
+      - result
+      code_mapping:
+      - tools/
+      - tools/verify_full.py:31
+      - tools/verify_full.py:55
+      - tools/verify_full.py:124
+    global_function_refs:
+    - G-VH-106
+    children:
+    - id: VH-106-01
+      type: function_point
+      name: 拒绝未知状态与臆造模式
+      description: 探测错误耗尽仍抛出，不把未知当off；成功观察后才切换并确认，模式未知不写0。
+      node_context:
+        code_mapping:
+        - tools/verify_full.py:31
+        - tools/verify_full.py:44
+        - tools/verify_full.py:83
+    - id: VH-106-02
+      type: function_point
+      name: 尝试恢复并报告失败
+      description: finally尽力恢复初始电源并close，恢复失败进入checks；JSON与0/1退出反映报告，ACK不证明物理效果。
+      node_context:
+        code_mapping:
+        - tools/verify_full.py:79
+        - tools/verify_full.py:108
+        - tools/verify_full.py:124
+  - id: VH-107
+    type: function
+    name: 查阅设备命令枚举
+    description: 提供71配置/27通知的静态索引参考，不证明命令可用、曝光或运行验证。
+    depends_on: []
+    node_context:
+      keywords:
+      - command_index
+      - reference
+      - enum
+      code_mapping:
+      - tools/enum_map.json:2
+      - tools/enum_map.json:104
+    global_function_refs:
+    - G-VH-107

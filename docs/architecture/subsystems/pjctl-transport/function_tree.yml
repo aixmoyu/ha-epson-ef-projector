@@ -1,0 +1,305 @@
+# project: "ha-epson-ef-projector"
+# type: "view"
+# description: "保留八项协议业务能力及全局挂钩，补齐确认预算、停批恢复、对焦失败和会话所有权条件。"
+# source_ref: v0.1.0
+# source_state: committed
+# source_fingerprint: ea229bf8a20d3d9bae3e9b3de5031dfb83a912647a93e2080887083d45134ca3
+# verification_status: generated-unreviewed
+# independent_review: "skipped-by-user"
+- id: PT-100
+  type: directory
+  name: 投影仪协议与语义控制
+  description: 无HA依赖的设备请求、状态解释、语义控制和连接管理。
+  children:
+  - id: PT-101
+    type: function
+    name: 发送并认证设备命令
+    description: 统一token-count负载、Digest与响应结构/错误分类，不承担HA授权。
+    depends_on: []
+    node_context:
+      keywords:
+      - pjctl
+      - digest
+      - command
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/api.py:173
+      - custom_components/epson_ef/api.py:218
+    global_function_refs:
+    - G-PT-101
+    children:
+    - id: PT-101-P1
+      type: function_point
+      name: 校验固件响应结构
+      description: HTTP200检查JSON对象、非null response字符串及resultCode转换；转换的TypeError/ValueError包装为EpsonApiError。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:218
+    - id: PT-101-S1
+      type: function_spec
+      name: 限定请求重试与超时
+      description: 默认每POST尝试10s；首次401仅额外一次；网络失败无通用重试，不是业务动作总预算。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:186
+        - custom_components/epson_ef/api.py:205
+  - id: PT-102
+    type: function
+    name: 判定投影仪电源状态
+    description: 产品活性与灯时引擎分层探测，确认循环以剩余墙钟预算包裹HTTP及重试。
+    depends_on:
+    - PT-101
+    node_context:
+      keywords:
+      - power
+      - liveness
+      - standby
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/api.py:258
+      - custom_components/epson_ef/api.py:318
+    global_function_refs:
+    - G-HEALTH
+    children:
+    - id: PT-102-P1
+      type: function_point
+      name: 区分待机与不可达
+      description: 产品超时归不可达；已处理灯时超时/断连/FAIL归off；灯时成功数字无效仍on；其他协议错误传播。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:273
+        - custom_components/epson_ef/api.py:294
+    - id: PT-102-S1
+      type: function_spec
+      name: 约束确认阶段总预算
+      description: API默认10s，HA传45s仅确认阶段；初始probe、按键及刷新在外，未确认由媒体实体刷新后抛错。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:318
+        - custom_components/epson_ef/media_player.py:159
+        - custom_components/epson_ef/const.py:74
+    - id: PT-102-C1
+      type: function_constraint
+      name: 以前台探活恢复可选读取
+      description: 成功的probe_state产品探活清slow_read_blocked；get_product_name便利读成功不负责清除。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:285
+        - custom_components/epson_ef/api.py:336
+  - id: PT-103
+    type: function
+    name: 读取投影仪身份
+    description: 读取产品、序列号子索引1及启动模式原始值，API失败/空值降级None。
+    depends_on:
+    - PT-101
+    node_context:
+      keywords:
+      - identity
+      - serial
+      - product
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/api.py:336
+      - custom_components/epson_ef/api.py:343
+      - custom_components/epson_ef/api.py:358
+    global_function_refs:
+    - G-PT-103
+    children:
+    - id: PT-103-C1
+      type: function_constraint
+      name: 保留未确认启动模式语义
+      description: 仅提供原始读数，保留工具写方法不等于存在带标签HA实体。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:358
+        - custom_components/epson_ef/api.py:365
+  - id: PT-104
+    type: function
+    name: 读取可选设置与诊断
+    description: 按command与params去重并投影多目标patch；返回慢读阻塞信号，不拥有批次调度。
+    depends_on:
+    - PT-101
+    node_context:
+      keywords:
+      - diagnostic
+      - settings
+      - read_plan
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/api.py:473
+      - custom_components/epson_ef/api.py:503
+    global_function_refs:
+    - G-DIAGNOSTICS
+    children:
+    - id: PT-104-S1
+      type: function_spec
+      name: 按子索引构造读取计划
+      description: 唤醒27条、待机1条；FOCUS POS/RANGE和AUTO_FOCUS子索引分别计数；解码失败略过目标。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:473
+        - custom_components/epson_ef/api.py:518
+    - id: PT-104-P1
+      type: function_point
+      name: 在慢读超时后停止批次
+      description: 超时/不可达置slow_read_blocked并空patch；协调器停批，成功前台探活后恢复待补计划。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:509
+        - custom_components/epson_ef/coordinator.py:228
+    - id: PT-104-C1
+      type: function_constraint
+      name: 区分客户端预算与固件命令锁
+      description: 固件cmdlock跨Binder调用，客户端取消不解锁；兼容整包读不采用单项阻塞信号。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:285
+        - custom_components/epson_ef/api.py:428
+        - custom_components/epson_ef/api.py:534
+  - id: PT-105
+    type: function
+    name: 修改画面与氛围设置
+    description: 集中设置、RGB、计时器及氛围语义编码；共享状态由调用方成功后提交。
+    depends_on:
+    - PT-101
+    node_context:
+      keywords:
+      - picture
+      - ambient
+      - color_gain
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/api.py:403
+      - custom_components/epson_ef/api.py:570
+      - custom_components/epson_ef/api.py:581
+      - custom_components/epson_ef/api.py:641
+      - custom_components/epson_ef/api.py:671
+    global_function_refs:
+    - G-PT-105
+    children:
+    - id: PT-105-C1
+      type: function_constraint
+      name: 逐入口说明值域保护
+      description: set_setting校验声明选项；部分专用写仅int编码；set_ambient_mode不拒绝11，实体目录限制不可写成全局白名单。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:403
+        - custom_components/epson_ef/api.py:604
+        - custom_components/epson_ef/api.py:641
+    - id: PT-105-S1
+      type: function_spec
+      name: 避免危险typed变体
+      description: 定时器固定前缀0；测试图案只选AGPATTERN开关；无立即刷新关机、氛围kind255及ESCVP工厂写专用方法，raw仍可旁路。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:613
+        - custom_components/epson_ef/api.py:671
+  - id: PT-106
+    type: function
+    name: 定位并停止对焦镜头
+    description: 完整focus锁内有限闭环，起动异常与取消均进入停止清理；未收敛明确报错。
+    depends_on:
+    - PT-101
+    node_context:
+      keywords:
+      - focus
+      - motor
+      - cancellation
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/api.py:735
+      - custom_components/epson_ef/api.py:754
+      - custom_components/epson_ef/api.py:777
+    global_function_refs:
+    - G-FOCUS
+    children:
+    - id: PT-106-P1
+      type: function_point
+      name: 裁决最终对焦结果
+      description: POS不可读返回None；容差内返回实测值；耗尽后偏差仍超容差抛EpsonApiCommandFailed，实体失败不提交。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:777
+        - custom_components/epson_ef/api.py:803
+        - custom_components/epson_ef/number.py:234
+    - id: PT-106-P2
+      type: function_point
+      name: 完成取消时的安全停止
+      description: OFF独立任务shield等待，重复取消继续等待后传播；停止失败不继续脉冲，断网不能保证物理停止。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:754
+        - custom_components/epson_ef/api.py:792
+    - id: PT-106-S1
+      type: function_spec
+      name: 固定暂停后再次读位置
+      description: 最多14次、容差3、脉冲0.1–2s；OFF后固定0.45s，不检测连续稳定POS。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:779
+        - custom_components/epson_ef/api.py:802
+        - custom_components/epson_ef/const.py:204
+    - id: PT-106-C1
+      type: function_constraint
+      name: 限定对焦互斥范围
+      description: goto与auto_focus共用锁；自动对焦仅通知期间持锁，低层step/start/stop及raw不自动加锁。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:423
+        - custom_components/epson_ef/api.py:705
+        - custom_components/epson_ef/api.py:735
+  - id: PT-107
+    type: function
+    name: 执行遥控与几何动作
+    description: 发送键码、按具名按钮分派自动对焦和几何步进；保留工具能力不等于实体曝光。
+    depends_on:
+    - PT-101
+    node_context:
+      keywords:
+      - remote_key
+      - geometry
+      - button
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/api.py:368
+      - custom_components/epson_ef/api.py:410
+      - custom_components/epson_ef/api.py:813
+    global_function_refs:
+    - G-REMOTE-ACTIONS
+    children:
+    - id: PT-107-C1
+      type: function_constraint
+      name: 区分几何步进与重置能力
+      description: 缩放固定±104、位移乘13；重置全部校正仅保留工具方法，当前没有对应实体。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:813
+        - custom_components/epson_ef/api.py:823
+        - custom_components/epson_ef/api.py:833
+  - id: PT-108
+    type: function
+    name: 管理设备连接生命周期
+    description: 接受注入或惰性自建会话，只关闭自己拥有的session并清引用。
+    depends_on: []
+    node_context:
+      keywords:
+      - session
+      - ownership
+      - cleanup
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/api.py:95
+      - custom_components/epson_ef/api.py:113
+      - custom_components/epson_ef/api.py:119
+    global_function_refs:
+    - G-PT-108
+    children:
+    - id: PT-108-P1
+      type: function_point
+      name: 维护会话关闭所有权
+      description: 注入会话不被close关闭；未提供或已关闭则新建并取得所有权；close不清认证或阻塞标记。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:95
+        - custom_components/epson_ef/api.py:113
+        - custom_components/epson_ef/api.py:119

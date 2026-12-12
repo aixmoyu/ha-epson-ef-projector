@@ -1,0 +1,70 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install offline dependencies
+        run: pip install -r requirements-dev.txt
+      - name: Lint production, tests and tools
+        run: ruff check custom_components tests tools --select F,E9
+      - name: Offline unit and reference HTTP tests
+        run: python -m unittest discover -s tests/unit -t . -v
+      - name: Detect known regression mutations
+        run: python tools/check_mutations.py
+
+  system:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python: "3.12"
+            requirements: requirements-st-min.txt
+            ha: "2024.12.0"
+            plugin: homeassistant
+          - python: "3.14"
+            requirements: requirements-st-current.txt
+            ha: "2026.12.2"
+            plugin: pytest_homeassistant
+    name: HA ${{ matrix.ha }} system acceptance
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install matched HA runtime and test fixtures
+        run: pip install -r requirements-dev.txt -r ${{ matrix.requirements }}
+      - name: Unit coverage in an isolated process
+        run: coverage run --data-file=coverage-ut -m unittest discover -s tests/unit -t . -v
+      - name: Real HA system acceptance and coverage
+        run: coverage run --data-file=coverage-st -m pytest -p "${{ matrix.plugin }}" -c tests/system/pytest.ini tests/system/ -q
+      - name: Combined production branch coverage gate
+        run: |
+          # Explicit inputs avoid collecting unrelated data or re-combining raw
+          # .coverage.* files during reports with newer coverage versions.
+          coverage combine --keep coverage-ut coverage-st
+          # Save evidence before enforcing the threshold, including on failure.
+          coverage json --fail-under=0 -o coverage.json
+          coverage report
+      - name: Upload coverage evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-ha-${{ matrix.ha }}
+          include-hidden-files: true
+          path: |
+            coverage.json
+            coverage-ut
+            coverage-st
+            .coverage

@@ -1,0 +1,217 @@
+{
+  "provenance": {
+    "device": "EPSON HB71, APKs read via ADB 192.168.61.7 on 2026-12-12",
+    "WebApiSrv.apk": {
+      "sha256": "b2318e303fc8d961a137a4f59f4a09a3289e81707afbe46028c2ff989ab12d0d",
+      "evidence": "WebServer.java:80-113,183-218,354-370; EP_Common.java:18-38",
+      "facts": "POST/path/Digest/parser/global cmdlock/CONFIG and NOTIFY responses"
+    },
+    "EpsonService.apk": {
+      "sha256": "c0091180ee991f50bdf76e963f4490d1e8ce7722dcf55a0d387d25cd3aa9c365",
+      "evidence": "PjIfProxy.java:479-491",
+      "facts": "0 SUCCESS, 1 FAIL, 2 TIMEOUT"
+    },
+    "ManualFocus.apk": {
+      "sha256": "dd8fd446c0cc52dfd14c0d49ded0e0588b427bf4b5e3fe070e115724c0192b0e",
+      "evidence": "MainActivity.java:58,186-297,415",
+      "facts": "RANGE/POS/MIN/MAX/OFF/INC/DEC call sites; not motor dynamics"
+    },
+    "ZoomShift.apk": {
+      "sha256": "8d6a0fd9b895e10bb5d67f41167adcba5f23fb5f8ead4e6ae9a0a63dca79216e",
+      "evidence": "ZoomActivity.java:113,152; ShiftActivity.java:46,76-106",
+      "facts": "zoom +/-104, shift +/-13, token counts"
+    },
+    "settings": "Commands/token counts cross-checked against CnMenu PjWrapper and epsonlogic enums. Value domains/subindices also use the recorded live HB71 regressions (production comments 2026-11-07); not all numerical domains follow from App code alone. This frozen test oracle must not be regenerated from production definitions.",
+    "simulation": "Timing, lag, lost acknowledgements and external controls are injected scenarios. Focus speed 65 units/s and direction-change step 10 then 1 model the recorded HB71 observations; this is not a certified physical model. No claims of measured inertia/deep-standby delay.",
+    "CnMenu.apk": {
+      "sha256": "1d162bbd147a20176b395d8472d7b3b8c22816662000441e3dc5e47b4f5c5345",
+      "evidence": "com/epson/projector/product/app/settings/wrapper/PjWrapper.java:2450-2479,2556-2559,2674-2709,2757-2790,2820-2823,2845-2848,2875-2878,2930-2936",
+      "facts": "setting command call sites and token counts; ambient kind 3/4/5; timer prefix 0; unsafe refresh/reset variants excluded"
+    },
+    "epsonlogic.jar": {
+      "sha256": "08bef98b6e337a664f759d61e952af87f3dea291724d8bccf6ad52020fbc903f",
+      "evidence": "com/epson/projector/product/frameworks/constants/SMFConfigID.java:8-74; SMFNotifyID.java",
+      "facts": "independent firmware command allowlist"
+    },
+    "hb71_readonly_capture.json": {
+      "sha256": "60153285cb146944551b35c261f76ff1343d039183886ef9488ee7b6f0e4d7a5",
+      "facts": "2026-12-12 read-only live capture: product 0/SUCCESS, light time and standby mode 1/FAIL. Both success and error envelopes calibrated without changing device state."
+    },
+    "hb71_wake_timing.json": {
+      "sha256": "b23d05bc9a55247fed3773a19a5b9f0f6ed9225466f2ebbb1af8cad18537cc69",
+      "facts": "Android Awake precedes readable engine. LIGHT_TIME first confirmed on at 17.28 seconds in this sample; old 10/15 second budgets were insufficient."
+    }
+  },
+  "path": "/api/pjctl",
+  "auth": {
+    "username": "EPSONICL",
+    "realm": "Secret Zone",
+    "password": "qYT_h*Gm+RLx7|,Z!D##q6z%dQSc3vn/"
+  },
+  "settings": {
+    "auto_correction": [
+      "CONFIG_GET_AUTO_CORRECTION",
+      "CONFIG_SET_AUTO_CORRECTION",
+      [
+        "0",
+        "1"
+      ],
+      "0"
+    ],
+    "auto_fit_wall_color": [
+      "CONFIG_GET_AUTO_FIT_WALL_COLOR",
+      "CONFIG_SET_AUTO_FIT_WALL_COLOR",
+      [
+        "0",
+        "1"
+      ],
+      "0"
+    ],
+    "movement_sensor": [
+      "CONFIG_GET_MOVEMENT_SENSOR",
+      "CONFIG_SET_MOVEMENT_SENSOR",
+      [
+        "0",
+        "1"
+      ],
+      "0"
+    ],
+    "smart_eye_protection": [
+      "CONFIG_GET_SMART_EYE_PROTECTION",
+      "CONFIG_SET_SMART_EYE_PROTECTION",
+      [
+        "0",
+        "1"
+      ],
+      "0"
+    ],
+    "startup_correction": [
+      "CONFIG_GET_STARTUP_CORRECTION",
+      "CONFIG_SET_STARTUP_CORRECTION",
+      [
+        "0",
+        "1"
+      ],
+      "0"
+    ],
+    "vmute": [
+      "CONFIG_GET_VMUTE",
+      "CONFIG_SET_VMUTE",
+      [
+        "0",
+        "1"
+      ],
+      "0"
+    ],
+    "dynamic_contrast": [
+      "CONFIG_GET_DYNAMIC_CONTRAST",
+      "CONFIG_SET_DYNAMIC_CONTRAST",
+      [
+        "0",
+        "1",
+        "2"
+      ],
+      "0"
+    ],
+    "projection": [
+      "CONFIG_GET_PROJECTION",
+      "CONFIG_SET_PROJECTION",
+      [
+        "0",
+        "1",
+        "2",
+        "3"
+      ],
+      "0"
+    ],
+    "picture_preference": [
+      "CONFIG_GET_PICTURE",
+      "CONFIG_SET_PICTURE",
+      [
+        "35",
+        "6"
+      ],
+      "35"
+    ]
+  },
+  "buttons": {
+    "home": [
+      "NOTIFY_KEYEVENT",
+      "3"
+    ],
+    "back": [
+      "NOTIFY_KEYEVENT",
+      "4"
+    ],
+    "menu": [
+      "NOTIFY_KEYEVENT",
+      "82"
+    ],
+    "auto_focus": [
+      "NOTIFY_AUTO_FOCUS",
+      null
+    ],
+    "zoom_in": [
+      "CONFIG_SET_QC",
+      "1 104"
+    ],
+    "zoom_out": [
+      "CONFIG_SET_QC",
+      "1 -104"
+    ],
+    "shift_up": [
+      "CONFIG_SET_QC",
+      "2 0 -13"
+    ],
+    "shift_down": [
+      "CONFIG_SET_QC",
+      "2 0 13"
+    ],
+    "shift_left": [
+      "CONFIG_SET_QC",
+      "2 -13 0"
+    ],
+    "shift_right": [
+      "CONFIG_SET_QC",
+      "2 13 0"
+    ]
+  },
+  "reads": {
+    "CONFIG_GET_MEASURE_DISTANCE": [
+      null,
+      "3558.5"
+    ],
+    "CONFIG_GET_COLOR_TEMP": [
+      null,
+      "0"
+    ],
+    "CONFIG_GET_QC": [
+      null,
+      "0 0 0 0 0 0 0 0"
+    ],
+    "CONFIG_GET_INERTIALSENSOR": [
+      null,
+      "0 0 0"
+    ],
+    "CONFIG_GET_SALES_AREA": [
+      null,
+      "0"
+    ],
+    "CONFIG_GET_USB_TYPEC": [
+      null,
+      "0"
+    ],
+    "CONFIG_GET_LCMD_VER": [
+      "0",
+      "audit-version"
+    ],
+    "CONFIG_GET_GENERATE_CAMERA_PATTERN": [
+      null,
+      "0"
+    ],
+    "CONFIG_GET_PJ_VER": [
+      "0",
+      "audit-version"
+    ]
+  }
+}

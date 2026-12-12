@@ -1,0 +1,251 @@
+# project: "ha-epson-ef-projector"
+# type: "view"
+# description: "映射七平台九项业务能力与当前成功/失败/恢复约束，保留既有全局挂钩。"
+# source_ref: v0.1.0
+# source_state: committed
+# source_fingerprint: ea229bf8a20d3d9bae3e9b3de5031dfb83a912647a93e2080887083d45134ca3
+# verification_status: generated-unreviewed
+# independent_review: "skipped-by-user"
+- id: EP
+  type: directory
+  name: 投影仪实体控制与状态
+  description: 七个平台的HA接入、状态投影与语义动作；公共身份由薄基类提供。
+  children:
+  - id: EP-01
+    type: function
+    name: 提供统一实体身份
+    description: 以base_id及稳定后缀生成unique_id，从条目名和当前产品快照构造DeviceInfo。
+    depends_on: []
+    node_context:
+      keywords:
+      - identity
+      - device_info
+      - entity
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/entity.py:22
+    global_function_refs:
+    - G-EP-01
+  - id: EP-02
+    type: function
+    name: 报告投影仪状态
+    description: 仅从快照展示电源、灯时和距离；连通性投影健康，区分available、待机与在线。
+    depends_on:
+    - EP-01
+    node_context:
+      keywords:
+      - power_state
+      - light_hours
+      - distance
+      - connectivity
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/media_player.py:78
+      - custom_components/epson_ef/sensor.py:53
+      - custom_components/epson_ef/sensor.py:86
+      - custom_components/epson_ef/binary_sensor.py:41
+    global_function_refs:
+    - G-EP-02
+    children:
+    - id: EP-02-C1
+      type: function_constraint
+      name: 保持属性读取无网络副作用
+      description: property只投影快照/健康；灯时有measured_at及待机stale，距离只在待机stale，不是所有可选值新鲜度保证。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/
+        - custom_components/epson_ef/sensor.py:57
+        - custom_components/epson_ef/sensor.py:96
+  - id: EP-03
+    type: function
+    name: 开关投影仪
+    description: 电源锁内新探测，按需盲切换、乐观提交、等待确认与刷新；未确认刷新后报错。
+    depends_on:
+    - EP-02
+    node_context:
+      keywords:
+      - power
+      - toggle
+      - confirmation
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/media_player.py:159
+      - custom_components/epson_ef/media_player.py:174
+      - custom_components/epson_ef/media_player.py:186
+    global_function_refs:
+    - G-EP-03
+    children:
+    - id: EP-03-C1
+      type: function_constraint
+      name: 限定确认阶段预算
+      description: 45s仅约束wait_for_state内部探测和重试；初始探测、按键、刷新及锁等待在外；已达目标直接返回。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/
+        - custom_components/epson_ef/media_player.py:159
+        - custom_components/epson_ef/api.py:318
+        - custom_components/epson_ef/const.py:74
+  - id: EP-04
+    type: function
+    name: 控制音量与媒体播放
+    description: 发送音量步进与媒体键；静音锁内比较本地目标，成功发键后更新本地值。
+    depends_on:
+    - EP-01
+    node_context:
+      keywords:
+      - volume
+      - mute
+      - playback
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/media_player.py:197
+      - custom_components/epson_ef/media_player.py:203
+      - custom_components/epson_ef/media_player.py:215
+    global_function_refs:
+    - G-EP-04
+    children:
+    - id: EP-04-C1
+      type: function_constraint
+      name: 仅恢复布尔静音属性
+      description: 历史is_volume_muted仅bool接受；默认False；媒体整体没有显式assumed_state，外部遥控器可使本地值漂移。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/
+        - custom_components/epson_ef/media_player.py:43
+        - custom_components/epson_ef/media_player.py:68
+        - custom_components/epson_ef/media_player.py:203
+  - id: EP-05
+    type: function
+    name: 修改可回读设置
+    description: 通用设置、光源和定时器语义写成功后统一commit；select和可读number额外刷新，通用switch不额外await刷新。
+    depends_on:
+    - EP-01
+    - EP-02
+    node_context:
+      keywords:
+      - settings
+      - brightness
+      - timer
+      - shared_state
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/switch.py:87
+      - custom_components/epson_ef/select.py:82
+      - custom_components/epson_ef/number.py:106
+      - custom_components/epson_ef/number.py:174
+    global_function_refs:
+    - G-EP-05
+    children:
+    - id: EP-05-C1
+      type: function_constraint
+      name: 仅补缺失可读设置
+      description: 光源/定时器恢复先float转换，再经async_restore_setting仅填缺失；没有finite/范围/步长校验。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/
+        - custom_components/epson_ef/number.py:81
+        - custom_components/epson_ef/number.py:143
+        - custom_components/epson_ef/coordinator.py:118
+  - id: EP-06
+    type: function
+    name: 定位镜头焦点
+    description: 目标交API锁内闭环；None与API错误转HA错误，仅成功提交最终实测位置并刷新。
+    depends_on:
+    - EP-01
+    - EP-02
+    node_context:
+      keywords:
+      - focus
+      - position
+      - feedback
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/number.py:226
+      - custom_components/epson_ef/api.py:735
+      - custom_components/epson_ef/api.py:803
+    global_function_refs:
+    - G-FOCUS
+    children:
+    - id: EP-06-C1
+      type: function_constraint
+      name: 拒绝未收敛位置作为成功
+      description: API停止未确认或耗尽后最终误差大于容差抛错，实体不提交失败位置；网络故障仍不能证明物理停止。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/
+        - custom_components/epson_ef/number.py:226
+        - custom_components/epson_ef/api.py:754
+        - custom_components/epson_ef/api.py:803
+  - id: EP-07
+    type: function
+    name: 调节色彩增益
+    description: 三个实体读取同一RGB快照；改单通道委托协调器锁内完整读改写/提交；缺少三元组拒写。
+    depends_on:
+    - EP-01
+    - EP-02
+    node_context:
+      keywords:
+      - rgb
+      - color_gain
+      - read_modify_write
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/number.py:274
+      - custom_components/epson_ef/number.py:289
+      - custom_components/epson_ef/coordinator.py:135
+    global_function_refs:
+    - G-COLOR-GAIN
+  - id: EP-08
+    type: function
+    name: 控制氛围灯与测试图案
+    description: 控制氛围开关/模式/亮度及测试图案；成功后更新本地假定值，RestoreEntity保留最后已知状态。
+    depends_on:
+    - EP-01
+    node_context:
+      keywords:
+      - ambient_light
+      - test_pattern
+      - restore
+      - assumed_state
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/switch.py:126
+      - custom_components/epson_ef/switch.py:172
+      - custom_components/epson_ef/select.py:114
+      - custom_components/epson_ef/select.py:125
+      - custom_components/epson_ef/number.py:322
+      - custom_components/epson_ef/number.py:339
+    global_function_refs:
+    - G-EP-08
+    children:
+    - id: EP-08-P1
+      type: function_point
+      name: 按对象类型恢复历史值
+      description: 开关仅on/off；模式仅当前选项；氛围亮度只float转换，未保证finite及范围。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/
+        - custom_components/epson_ef/switch.py:126
+        - custom_components/epson_ef/switch.py:172
+        - custom_components/epson_ef/select.py:114
+        - custom_components/epson_ef/number.py:322
+  - id: EP-09
+    type: function
+    name: 执行遥控与画面调整
+    description: 按具名按钮定义调用遥控、自动对焦、变焦或位移语义动作；API错误转HA错误，按钮保持available。
+    depends_on:
+    - EP-01
+    node_context:
+      keywords:
+      - remote
+      - button
+      - zoom
+      - shift
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/button.py:17
+      - custom_components/epson_ef/button.py:47
+      - custom_components/epson_ef/button.py:51
+      - custom_components/epson_ef/const.py:349
+    global_function_refs:
+    - G-REMOTE-ACTIONS

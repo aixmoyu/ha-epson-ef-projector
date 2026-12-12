@@ -1,0 +1,1573 @@
+# project: "ha-epson-ef-projector"
+# type: "view"
+# description: "以业务能力将五个模块的38项功能合并为33项，保留五组有代码调用依据的跨模块合并。细化失败分支继承模块证据，代码映射和双向挂钩同步生成。"
+# source_ref: v0.1.0
+# source_state: committed
+# source_fingerprint: ea229bf8a20d3d9bae3e9b3de5031dfb83a912647a93e2080887083d45134ca3
+# verification_status: generated-unreviewed
+# independent_review: "skipped-by-user"
+- id: GLOBAL-1
+  type: directory
+  name: 设备接入与身份
+  description: 汇总设备接入与身份相关的当前实现能力。
+  children:
+  - id: G-EC-01
+    type: function
+    name: 配置投影仪连接
+    description: 产品非None后按serial或地址建立身份、检查重复并创建配置项，临时API在finally关闭。
+    module_refs:
+    - entry-core
+    module_functions:
+    - module: entry-core
+      function_id: EC-01
+    merge_rationale: 保留独立能力；不因共用底层调用或数据而与其他业务功能强行合并。
+    depends_on:
+    - G-PT-103
+    node_context:
+      keywords:
+      - ha_entry
+      - projector
+      - configuration
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/config_flow.py:37
+    children:
+    - id: G-EC-01-entry-core-EC-01-01
+      type: function_point
+      name: 检查新增连接与重复
+      description: host/port/name/轮询间隔表单；初次serial可缺失，以地址回退；产品/协议错误返回cannot_connect。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/config_flow.py:41
+        - custom_components/epson_ef/config_flow.py:68
+      source_module: entry-core
+      source_function: EC-01
+  - id: G-EC-02
+    type: function
+    name: 重新配置设备地址
+    description: 更新现有entry连接位置；已知serial时拒绝缺失或不同设备，通过后按监听器状态reload。
+    module_refs:
+    - entry-core
+    module_functions:
+    - module: entry-core
+      function_id: EC-02
+    merge_rationale: 保留独立能力；不因共用底层调用或数据而与其他业务功能强行合并。
+    depends_on:
+    - G-EC-03
+    - G-PT-103
+    node_context:
+      keywords:
+      - ha_entry
+      - projector
+      - configuration
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/config_flow.py:80
+    children:
+    - id: G-EC-02-entry-core-EC-02-01
+      type: function_point
+      name: 核对已知身份与重复
+      description: expected优先Store.serial再无冒号entry.unique_id；缺serial与不同serial分别报错，检查其他条目重复。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/config_flow.py:97
+      source_module: entry-core
+      source_function: EC-02
+    - id: G-EC-02-entry-core-EC-02-02
+      type: function_point
+      name: 更新连接并触发重载
+      description: manager更新合并data及unique_id；changed且无监听时显式reload，否则由已注册监听器处理。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/config_flow.py:120
+        - custom_components/epson_ef/__init__.py:325
+      source_module: entry-core
+      source_function: EC-02
+  - id: G-EC-03
+    type: function
+    name: 维护稳定设备身份
+    description: 保存serial或最初地址前缀，发现serial后迁移本项实体/设备，成功后保存新身份和去重unique_id。
+    module_refs:
+    - entry-core
+    module_functions:
+    - module: entry-core
+      function_id: EC-03
+    merge_rationale: 保留独立能力；不因共用底层调用或数据而与其他业务功能强行合并。
+    depends_on:
+    - G-PT-103
+    node_context:
+      keywords:
+      - ha_entry
+      - projector
+      - configuration
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/__init__.py:81
+      - custom_components/epson_ef/__init__.py:129
+    children:
+    - id: G-EC-03-entry-core-EC-03-01
+      type: function_point
+      name: 固定身份并核对设备
+      description: setup读取不到serial可沿用expected；两者存在且不同才拒绝；无serial复用或首次保存地址identity。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/__init__.py:94
+        - custom_components/epson_ef/__init__.py:119
+      source_module: entry-core
+      source_function: EC-03
+    - id: G-EC-03-entry-core-EC-03-02
+      type: function_point
+      name: 迁移前缀并保留冲突重试
+      description: 按保存旧前缀迁移本项registry；冲突令失败且不写新Store身份，已成功项不回滚；消除冲突后可重试剩余。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/__init__.py:109
+        - custom_components/epson_ef/__init__.py:129
+        - tests/system/test_identity.py:56
+      source_module: entry-core
+      source_function: EC-03
+  - id: G-EC-04
+    type: function
+    name: 迁移历史配置与实体
+    description: v1转v2端口/字段；按实体域与后缀清理本项退役实体，历史替代不表示仍曝光旧项。
+    module_refs:
+    - entry-core
+    module_functions:
+    - module: entry-core
+      function_id: EC-04
+    merge_rationale: 保留独立能力；不因共用底层调用或数据而与其他业务功能强行合并。
+    depends_on: []
+    node_context:
+      keywords:
+      - ha_entry
+      - projector
+      - configuration
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/__init__.py:70
+      - custom_components/epson_ef/__init__.py:179
+    children:
+    - id: G-EC-04-entry-core-EC-04-01
+      type: function_point
+      name: 迁移原生 API 配置
+      description: 仅v1分支固定port8080、移除enable_camera、版本2，保留其他data。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/__init__.py:70
+      source_module: entry-core
+      source_function: EC-04
+    - id: G-EC-04-entry-core-EC-04-02
+      type: function_point
+      name: 定向删除退役实体
+      description: 实体domain与base_id/当前host:port前缀组合完整unique_id，只遍历本项，不按显示名称。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/__init__.py:222
+        - custom_components/epson_ef/__init__.py:253
+      source_module: entry-core
+      source_function: EC-04
+  - id: G-EC-05
+    type: function
+    name: 加载与卸载设备集成
+    description: 装配API/协调器/七平台，在明确保护区处理异常和取消；正常unload失败保留资源，多项共享服务按末项注销。
+    module_refs:
+    - entry-core
+    module_functions:
+    - module: entry-core
+      function_id: EC-05
+    merge_rationale: 保留独立能力；不因共用底层调用或数据而与其他业务功能强行合并。
+    depends_on:
+    - G-EC-03
+    - G-EC-04
+    - G-PT-108
+    - G-HEALTH
+    node_context:
+      keywords:
+      - ha_entry
+      - projector
+      - configuration
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/__init__.py:270
+      - custom_components/epson_ef/__init__.py:329
+    children:
+    - id: G-EC-05-entry-core-EC-05-01
+      type: function_point
+      name: 释放产品与身份探测失败资源
+      description: 第一BaseException保护区覆盖产品/身份读取；产品None抛NotReady，异常和取消关闭API再重抛。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/__init__.py:276
+      source_module: entry-core
+      source_function: EC-05
+    - id: G-EC-05-entry-core-EC-05-02
+      type: function_point
+      name: 补偿后段装配失败资源
+      description: 第二保护区覆盖退役清理到监听注册；若已存上下文尝试卸平台，再嵌套finally停诊断/关API/移上下文；无其他项才注销服务。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/__init__.py:290
+        - custom_components/epson_ef/__init__.py:305
+        - tests/system/test_lifecycle.py:162
+        - tests/system/test_lifecycle.py:339
+      source_module: entry-core
+      source_function: EC-05
+    - id: G-EC-05-entry-core-EC-05-03
+      type: function_point
+      name: 保留卸载失败与其他配置项资源
+      description: 正常平台unload返回False不关活资源；成功先停诊断再close，其他项存在保留服务，末项注销。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/__init__.py:329
+        - tests/system/test_lifecycle.py:188
+        - tests/system/test_lifecycle.py:383
+      source_module: entry-core
+      source_function: EC-05
+    - id: G-EC-05-entry-core-EC-05-C01
+      type: function_constraint
+      name: 资源补偿限于保护区且不是持久化事务
+      description: coordinator构造在第二try外，清理自身异常可中断；补偿不恢复Store、注册表迁移或退役删除，不能宣称任意setup错误完整回滚。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/__init__.py:113
+        - custom_components/epson_ef/__init__.py:266
+        - custom_components/epson_ef/__init__.py:289
+        - custom_components/epson_ef/__init__.py:305
+      source_module: entry-core
+      source_function: EC-05
+  - id: G-EC-06
+    type: function
+    name: 调整状态刷新频率
+    description: options保存5至300秒轮询间隔，表单与setup均options优先于entry.data。
+    module_refs:
+    - entry-core
+    module_functions:
+    - module: entry-core
+      function_id: EC-06
+    merge_rationale: 保留独立能力；不因共用底层调用或数据而与其他业务功能强行合并。
+    depends_on: []
+    node_context:
+      keywords:
+      - ha_entry
+      - projector
+      - configuration
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/config_flow.py:148
+      - custom_components/epson_ef/__init__.py:285
+  - id: G-EC-07
+    type: function
+    name: 发送调试命令与响应
+    description: 按已加载entry定位API，管理员包装键/原始命令服务；raw结果或request内异常发响应事件。
+    module_refs:
+    - entry-core
+    module_functions:
+    - module: entry-core
+      function_id: EC-07
+    merge_rationale: 保留独立能力；不因共用底层调用或数据而与其他业务功能强行合并。
+    depends_on:
+    - G-PT-101
+    - G-REMOTE-ACTIONS
+    node_context:
+      keywords:
+      - ha_entry
+      - projector
+      - configuration
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/services.py:23
+      - custom_components/epson_ef/services.py:47
+    children:
+    - id: G-EC-07-entry-core-EC-07-01
+      type: function_point
+      name: 授权并解析目标
+      description: 有user_id受管理员包装器约束，无user_id按注释放行；省略目标取首API，指定目标按registry所属entry查，不限media_player域。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/services.py:15
+        - custom_components/epson_ef/services.py:23
+        - custom_components/epson_ef/services.py:80
+      source_module: entry-core
+      source_function: EC-07
+    - id: G-EC-07-entry-core-EC-07-02
+      type: function_point
+      name: 转发请求并暴露结果
+      description: send_key名称或数字转码；raw捕获request内Exception，发entity_id/id/response，无request_id。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/services.py:51
+        - custom_components/epson_ef/services.py:64
+      source_module: entry-core
+      source_function: EC-07
+    - id: G-EC-07-entry-core-EC-07-C01
+      type: function_constraint
+      name: 原始通道不提供语义安全或隐私保证
+      description: 无命令白名单、语义锁和快照提交；事件无脱敏/持久投递/请求关联保证；目标解析和取消不保证转换事件。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/services.py:64
+        - custom_components/epson_ef/services.py:75
+      source_module: entry-core
+      source_function: EC-07
+  - id: G-EC-08
+    type: function
+    name: 导出脱敏诊断信息
+    description: 读取配置、身份、协调器状态与API缓存布尔状态，按host/base_id/serial键脱敏，不发固件请求。
+    module_refs:
+    - entry-core
+    module_functions:
+    - module: entry-core
+      function_id: EC-08
+    merge_rationale: 保留独立能力；不因共用底层调用或数据而与其他业务功能强行合并。
+    depends_on: []
+    node_context:
+      keywords:
+      - ha_entry
+      - projector
+      - configuration
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/diagnostics.py:15
+      - custom_components/epson_ef/diagnostics.py:22
+    children:
+    - id: G-EC-08-entry-core-EC-08-01
+      type: function_point
+      name: 汇总并按键脱敏支持信息
+      description: 四类字典调用HA脱敏helper，nonce仅暴露缓存bool；可导出未加载entry的空状态。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/diagnostics.py:26
+        - tests/system/test_lifecycle.py:133
+        - tests/system/test_lifecycle.py:415
+      source_module: entry-core
+      source_function: EC-08
+    - id: G-EC-08-entry-core-EC-08-C01
+      type: function_constraint
+      name: 键名脱敏不等于任意字符串或 raw 事件脱敏
+      description: 未声明键中的身份字符串没有内容扫描承诺；raw事件另一路径无此helper。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/diagnostics.py:15
+        - custom_components/epson_ef/diagnostics.py:30
+        - custom_components/epson_ef/services.py:75
+      source_module: entry-core
+      source_function: EC-08
+  - id: G-PT-103
+    type: function
+    name: 读取投影仪身份
+    description: 读取产品、序列号子索引1及启动模式原始值，API失败/空值降级None。
+    module_refs:
+    - pjctl-transport
+    module_functions:
+    - module: pjctl-transport
+      function_id: PT-103
+    merge_rationale: 保留独立能力；不因共用底层调用或数据而与其他业务功能强行合并。
+    depends_on:
+    - G-PT-101
+    node_context:
+      keywords:
+      - identity
+      - serial
+      - product
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/api.py:336
+      - custom_components/epson_ef/api.py:343
+      - custom_components/epson_ef/api.py:358
+    children:
+    - id: G-PT-103-pjctl-transport-PT-103-C1
+      type: function_constraint
+      name: 保留未确认启动模式语义
+      description: 仅提供原始读数，保留工具写方法不等于存在带标签HA实体。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:358
+        - custom_components/epson_ef/api.py:365
+      source_module: pjctl-transport
+      source_function: PT-103
+  - id: G-EP-01
+    type: function
+    name: 提供统一实体身份
+    description: 以base_id及稳定后缀生成unique_id，从条目名和当前产品快照构造DeviceInfo。
+    module_refs:
+    - entity-platforms
+    module_functions:
+    - module: entity-platforms
+      function_id: EP-01
+    merge_rationale: 这里只消费已选base_id生成实体标识，输入与生命周期不同于设备身份识别/注册表迁移，保持独立。
+    depends_on:
+    - G-EC-03
+    node_context:
+      keywords:
+      - identity
+      - device_info
+      - entity
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/entity.py:22
+- id: GLOBAL-2
+  type: directory
+  name: 设备状态与一致性
+  description: 汇总设备状态与一致性相关的当前实现能力。
+  children:
+  - id: G-HEALTH
+    type: function
+    name: 刷新设备健康与电源
+    description: 产品活性与灯时引擎分层探测，确认循环以剩余墙钟预算包裹HTTP及重试；快探测后合并快照，实际电源观察独立于乐观UI；不可达转刷新失败、命令拒绝按off。
+    module_refs:
+    - pjctl-transport
+    - state-coordinator
+    module_functions:
+    - module: pjctl-transport
+      function_id: PT-102
+    - module: state-coordinator
+      function_id: SC-STATE-01
+    merge_rationale: 协调器快轮直接调用协议探针；同一电源/活性结果由探测与调度两部分共同完成。
+    depends_on:
+    - G-PT-101
+    node_context:
+      keywords:
+      - power
+      - liveness
+      - standby
+      - fast_poll
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/api.py:258
+      - custom_components/epson_ef/api.py:318
+      - custom_components/epson_ef/coordinator.py:148
+    children:
+    - id: G-HEALTH-pjctl-transport-PT-102-P1
+      type: function_point
+      name: 区分待机与不可达
+      description: 产品超时归不可达；已处理灯时超时/断连/FAIL归off；灯时成功数字无效仍on；其他协议错误传播。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:273
+        - custom_components/epson_ef/api.py:294
+      source_module: pjctl-transport
+      source_function: PT-102
+    - id: G-HEALTH-pjctl-transport-PT-102-S1
+      type: function_spec
+      name: 约束确认阶段总预算
+      description: API默认10s，HA传45s仅确认阶段；初始probe、按键及刷新在外，未确认由媒体实体刷新后抛错。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:318
+        - custom_components/epson_ef/media_player.py:159
+        - custom_components/epson_ef/const.py:74
+      source_module: pjctl-transport
+      source_function: PT-102
+    - id: G-HEALTH-pjctl-transport-PT-102-C1
+      type: function_constraint
+      name: 以前台探活恢复可选读取
+      description: 成功的probe_state产品探活清slow_read_blocked；get_product_name便利读成功不负责清除。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:285
+        - custom_components/epson_ef/api.py:336
+      source_module: pjctl-transport
+      source_function: PT-102
+    - id: G-HEALTH-state-coordinator-SC-STATE-01-P1
+      type: function_point
+      name: 区分健康与命令拒绝
+      description: 不可达换代取消诊断并转UpdateFailed；命令拒绝按off，其他协议错误不统一转待机。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/coordinator.py:154
+      source_module: state-coordinator
+      source_function: SC-STATE-01
+    - id: G-HEALTH-state-coordinator-SC-STATE-01-C1
+      type: function_constraint
+      name: 保持实际观察与乐观发布分离
+      description: observed_state只由快探测更新，data.state的本地提交不代替实际观察；不将commit当在线恢复。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/coordinator.py:93
+        - custom_components/epson_ef/coordinator.py:166
+      source_module: state-coordinator
+      source_function: SC-STATE-01
+  - id: G-DIAGNOSTICS
+    type: function
+    name: 补读可选设置与诊断
+    description: 按command与params去重并投影多目标patch；返回慢读阻塞信号，不拥有批次调度；后台执行API去重计划，预算续读、单项超时停批，代际/停止保护及任务集合回收。
+    module_refs:
+    - pjctl-transport
+    - state-coordinator
+    module_functions:
+    - module: pjctl-transport
+      function_id: PT-104
+    - module: state-coordinator
+      function_id: SC-STATE-02
+    merge_rationale: 协调器消费API去重计划和分区patch，后台预算与协议读取构成同一补读旅程。
+    depends_on:
+    - G-PT-101
+    - G-HEALTH
+    node_context:
+      keywords:
+      - diagnostic
+      - settings
+      - read_plan
+      - diagnostics
+      - budget
+      - resume
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/api.py:473
+      - custom_components/epson_ef/api.py:503
+      - custom_components/epson_ef/coordinator.py:194
+      - custom_components/epson_ef/coordinator.py:210
+    children:
+    - id: G-DIAGNOSTICS-pjctl-transport-PT-104-S1
+      type: function_spec
+      name: 按子索引构造读取计划
+      description: 唤醒27条、待机1条；FOCUS POS/RANGE和AUTO_FOCUS子索引分别计数；解码失败略过目标。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:473
+        - custom_components/epson_ef/api.py:518
+      source_module: pjctl-transport
+      source_function: PT-104
+    - id: G-DIAGNOSTICS-pjctl-transport-PT-104-P1
+      type: function_point
+      name: 在慢读超时后停止批次
+      description: 超时/不可达置slow_read_blocked并空patch；协调器停批，成功前台探活后恢复待补计划。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:509
+        - custom_components/epson_ef/coordinator.py:228
+      source_module: pjctl-transport
+      source_function: PT-104
+    - id: G-DIAGNOSTICS-pjctl-transport-PT-104-C1
+      type: function_constraint
+      name: 区分客户端预算与固件命令锁
+      description: 固件cmdlock跨Binder调用，客户端取消不解锁；兼容整包读不采用单项阻塞信号。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:285
+        - custom_components/epson_ef/api.py:428
+        - custom_components/epson_ef/api.py:534
+      source_module: pjctl-transport
+      source_function: PT-104
+    - id: G-DIAGNOSTICS-state-coordinator-SC-STATE-02-S1
+      type: function_spec
+      name: 按电源选择计划与触发补读
+      description: 唤醒27条、待机1条；变化/重连立即due，每12快轮及非空settings/diag提交也置due；快轮不await整批。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:473
+        - custom_components/epson_ef/coordinator.py:166
+        - custom_components/epson_ef/coordinator.py:105
+      source_module: state-coordinator
+      source_function: SC-STATE-02
+    - id: G-DIAGNOSTICS-state-coordinator-SC-STATE-02-P1
+      type: function_point
+      name: 在等待前推进续读游标
+      description: cursor先推进、remaining先减再await；8s批、2s每POST尝试、正常单项后0.2s让步。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/coordinator.py:215
+        - custom_components/epson_ef/const.py:380
+      source_module: state-coordinator
+      source_function: SC-STATE-02
+    - id: G-DIAGNOSTICS-state-coordinator-SC-STATE-02-P2
+      type: function_point
+      name: 遇单项超时停止可选批次
+      description: API超时/不可达置slow_read_blocked，执行器停批；成功前台产品探活清标记后由快轮恢复调度。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:285
+        - custom_components/epson_ef/api.py:509
+        - custom_components/epson_ef/coordinator.py:228
+      source_module: state-coordinator
+      source_function: SC-STATE-02
+    - id: G-DIAGNOSTICS-state-coordinator-SC-STATE-02-C1
+      type: function_constraint
+      name: 区分批取消与固件执行
+      description: 外层批预算取消不等于单项API超时分支，不保证置阻塞标记或撤销cmdlock里的Binder。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/coordinator.py:215
+        - custom_components/epson_ef/const.py:377
+      source_module: state-coordinator
+      source_function: SC-STATE-02
+    - id: G-DIAGNOSTICS-state-coordinator-SC-STATE-02-P3
+      type: function_point
+      name: 拒绝旧代与停止中的发布
+      description: patch发布前检查generation/stopping；finally只让同代更新due、当前任务清指针。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/coordinator.py:230
+        - custom_components/epson_ef/coordinator.py:242
+      source_module: state-coordinator
+      source_function: SC-STATE-02
+    - id: G-DIAGNOSTICS-state-coordinator-SC-STATE-02-P4
+      type: function_point
+      name: 等待所有持有的诊断任务关闭
+      description: 当前指针取消后可先清空，旧任务留在集合到done；shutdown置stopping并取消gather，再父类关闭。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/coordinator.py:184
+        - custom_components/epson_ef/coordinator.py:207
+        - custom_components/epson_ef/coordinator.py:248
+      source_module: state-coordinator
+      source_function: SC-STATE-02
+  - id: G-SC-STATE-03
+    type: function
+    name: 发布成功写入状态
+    description: 同步复制发布、记字段版本和通知监听者，保护读取开始后的本地提交，不改变健康。
+    module_refs:
+    - state-coordinator
+    module_functions:
+    - module: state-coordinator
+      function_id: SC-STATE-03
+    merge_rationale: 保留独立能力；不因共用底层调用或数据而与其他业务功能强行合并。
+    depends_on: []
+    node_context:
+      keywords:
+      - snapshot
+      - write_commit
+      - listeners
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/coordinator.py:61
+      - custom_components/epson_ef/coordinator.py:86
+    children:
+    - id: G-SC-STATE-03-state-coordinator-SC-STATE-03-S1
+      type: function_spec
+      name: 接受不晚于读取起点的字段版本
+      description: 字段版本<=poll_revision允许读值合并，等于仍可校准；只有更晚本地提交保护不被旧读覆盖。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/coordinator.py:75
+      source_module: state-coordinator
+      source_function: SC-STATE-03
+    - id: G-SC-STATE-03-state-coordinator-SC-STATE-03-C1
+      type: function_constraint
+      name: 发布不修改健康与轮询计时
+      description: commit无await，版本/复制/通知连续进行；不调用async_set_updated_data，不标在线；根及两分区不是任意深拷贝。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/coordinator.py:61
+        - custom_components/epson_ef/coordinator.py:93
+      source_module: state-coordinator
+      source_function: SC-STATE-03
+    - id: G-SC-STATE-03-state-coordinator-SC-STATE-03-P1
+      type: function_point
+      name: 由分区提交触发诊断到期
+      description: 非空settings或diag均置due，包括diag-only RGB；空分区或root-only不触发该条件。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/coordinator.py:105
+        - custom_components/epson_ef/coordinator.py:146
+      source_module: state-coordinator
+      source_function: SC-STATE-03
+  - id: G-SC-STATE-04
+    type: function
+    name: 恢复缺失设置值
+    description: 仅settings缺失键时接收恢复值并通过统一提交发布，不覆盖存在键。
+    module_refs:
+    - state-coordinator
+    module_functions:
+    - module: state-coordinator
+      function_id: SC-STATE-04
+    merge_rationale: 保留独立能力；不因共用底层调用或数据而与其他业务功能强行合并。
+    depends_on:
+    - G-SC-STATE-03
+    node_context:
+      keywords:
+      - restore
+      - settings
+      - missing_value
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/coordinator.py:118
+    children:
+    - id: G-SC-STATE-04-state-coordinator-SC-STATE-04-C1
+      type: function_constraint
+      name: 补缺不等于校验实时性
+      description: 只判断key不存在，存在但无效也不覆盖；不验证有限性/范围/来源，平台数值当前仅float转换。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/coordinator.py:118
+        - custom_components/epson_ef/number.py:81
+        - custom_components/epson_ef/number.py:143
+      source_module: state-coordinator
+      source_function: SC-STATE-04
+  - id: G-SC-STATE-06
+    type: function
+    name: 声明可控设备能力
+    description: 冻结具名描述连接键、命令、选项和动作，保留实测限制与被推翻结论。
+    module_refs:
+    - state-coordinator
+    module_functions:
+    - module: state-coordinator
+      function_id: SC-STATE-06
+    merge_rationale: 保留独立能力；不因共用底层调用或数据而与其他业务功能强行合并。
+    depends_on: []
+    node_context:
+      keywords:
+      - catalog
+      - semantic_action
+      - firmware
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/const.py:17
+      - custom_components/epson_ef/const.py:54
+    children:
+    - id: G-SC-STATE-06-state-coordinator-SC-STATE-06-S1
+      type: function_spec
+      name: 按具名字段消费声明
+      description: 六类frozen/slots/kw_only描述；五份装配目录共25实体，四个光效项仅一个选择器选项。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/const.py:9
+        - custom_components/epson_ef/const.py:100
+        - custom_components/epson_ef/const.py:241
+        - custom_components/epson_ef/const.py:349
+      source_module: state-coordinator
+      source_function: SC-STATE-06
+    - id: G-SC-STATE-06-state-coordinator-SC-STATE-06-C1
+      type: function_constraint
+      name: 保留未确认语义与旁路边界
+      description: 启动模式/色温不猜标签；危险typed变体无专用操作，但raw可旁路且set_ambient_mode不拒绝11，目录不等于全局白名单。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/const.py:89
+        - custom_components/epson_ef/const.py:137
+        - custom_components/epson_ef/const.py:228
+        - custom_components/epson_ef/api.py:604
+        - custom_components/epson_ef/services.py:72
+      source_module: state-coordinator
+      source_function: SC-STATE-06
+  - id: G-EP-02
+    type: function
+    name: 报告投影仪状态
+    description: 仅从快照展示电源、灯时和距离；连通性投影健康，区分available、待机与在线。
+    module_refs:
+    - entity-platforms
+    module_functions:
+    - module: entity-platforms
+      function_id: EP-02
+    merge_rationale: 平台投影媒体、灯时、距离及连通性，范围不同于协议的两段电源探测，保持独立展示能力。
+    depends_on:
+    - G-EP-01
+    - G-HEALTH
+    - G-DIAGNOSTICS
+    node_context:
+      keywords:
+      - power_state
+      - light_hours
+      - distance
+      - connectivity
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/media_player.py:78
+      - custom_components/epson_ef/sensor.py:53
+      - custom_components/epson_ef/sensor.py:86
+      - custom_components/epson_ef/binary_sensor.py:41
+    children:
+    - id: G-EP-02-entity-platforms-EP-02-C1
+      type: function_constraint
+      name: 保持属性读取无网络副作用
+      description: property只投影快照/健康；灯时有measured_at及待机stale，距离只在待机stale，不是所有可选值新鲜度保证。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/
+        - custom_components/epson_ef/sensor.py:57
+        - custom_components/epson_ef/sensor.py:96
+      source_module: entity-platforms
+      source_function: EP-02
+- id: GLOBAL-3
+  type: directory
+  name: 设备控制
+  description: 汇总设备控制相关的当前实现能力。
+  children:
+  - id: G-FOCUS
+    type: function
+    name: 定位并停止对焦镜头
+    description: 完整focus锁内有限闭环，起动异常与取消均进入停止清理；未收敛明确报错；目标交API锁内闭环；None与API错误转HA错误，仅成功提交最终实测位置并刷新。
+    module_refs:
+    - pjctl-transport
+    - entity-platforms
+    module_functions:
+    - module: pjctl-transport
+      function_id: PT-106
+    - module: entity-platforms
+      function_id: EP-06
+    merge_rationale: number目标位置入口直接调用API完整闭环，并提交最终读回值；合并同一定位旅程。
+    depends_on:
+    - G-PT-101
+    - G-EP-01
+    - G-EP-02
+    node_context:
+      keywords:
+      - focus
+      - motor
+      - cancellation
+      - position
+      - feedback
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/api.py:735
+      - custom_components/epson_ef/api.py:754
+      - custom_components/epson_ef/api.py:777
+      - custom_components/epson_ef/number.py:226
+      - custom_components/epson_ef/api.py:803
+    children:
+    - id: G-FOCUS-pjctl-transport-PT-106-P1
+      type: function_point
+      name: 裁决最终对焦结果
+      description: POS不可读返回None；容差内返回实测值；耗尽后偏差仍超容差抛EpsonApiCommandFailed，实体失败不提交。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:777
+        - custom_components/epson_ef/api.py:803
+        - custom_components/epson_ef/number.py:234
+      source_module: pjctl-transport
+      source_function: PT-106
+    - id: G-FOCUS-pjctl-transport-PT-106-P2
+      type: function_point
+      name: 完成取消时的安全停止
+      description: OFF独立任务shield等待，重复取消继续等待后传播；停止失败不继续脉冲，断网不能保证物理停止。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:754
+        - custom_components/epson_ef/api.py:792
+      source_module: pjctl-transport
+      source_function: PT-106
+    - id: G-FOCUS-pjctl-transport-PT-106-S1
+      type: function_spec
+      name: 固定暂停后再次读位置
+      description: 最多14次、容差3、脉冲0.1–2s；OFF后固定0.45s，不检测连续稳定POS。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:779
+        - custom_components/epson_ef/api.py:802
+        - custom_components/epson_ef/const.py:204
+      source_module: pjctl-transport
+      source_function: PT-106
+    - id: G-FOCUS-pjctl-transport-PT-106-C1
+      type: function_constraint
+      name: 限定对焦互斥范围
+      description: goto与auto_focus共用锁；自动对焦仅通知期间持锁，低层step/start/stop及raw不自动加锁。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:423
+        - custom_components/epson_ef/api.py:705
+        - custom_components/epson_ef/api.py:735
+      source_module: pjctl-transport
+      source_function: PT-106
+    - id: G-FOCUS-entity-platforms-EP-06-C1
+      type: function_constraint
+      name: 拒绝未收敛位置作为成功
+      description: API停止未确认或耗尽后最终误差大于容差抛错，实体不提交失败位置；网络故障仍不能证明物理停止。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/
+        - custom_components/epson_ef/number.py:226
+        - custom_components/epson_ef/api.py:754
+        - custom_components/epson_ef/api.py:803
+      source_module: entity-platforms
+      source_function: EP-06
+  - id: G-COLOR-GAIN
+    type: function
+    name: 调节共享色彩增益
+    description: 锁内读取缓存RGB、改一通道、完整写入并diag-only提交；未知三值拒写；三个实体读取同一RGB快照；改单通道委托协调器锁内完整读改写/提交；缺少三元组拒写。
+    module_refs:
+    - state-coordinator
+    - entity-platforms
+    module_functions:
+    - module: state-coordinator
+      function_id: SC-STATE-05
+    - module: entity-platforms
+      function_id: EP-07
+    merge_rationale: number单通道入口调用协调器的整组RGB读改写；共用三通道状态及一次完整写入。
+    depends_on:
+    - G-SC-STATE-03
+    - G-EP-01
+    - G-EP-02
+    - G-PT-105
+    node_context:
+      keywords:
+      - rgb
+      - read_modify_write
+      - lock
+      - color_gain
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/coordinator.py:124
+      - custom_components/epson_ef/coordinator.py:135
+      - custom_components/epson_ef/number.py:274
+      - custom_components/epson_ef/number.py:289
+    children:
+    - id: G-COLOR-GAIN-state-coordinator-SC-STATE-05-P1
+      type: function_point
+      name: 保护完整三通道更新
+      description: 锁覆盖读取三值、替换单通道、await写整组和提交；0 0 0可解析且合法，无三值拒绝写入。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/coordinator.py:124
+        - custom_components/epson_ef/coordinator.py:135
+      source_module: state-coordinator
+      source_function: SC-STATE-05
+    - id: G-COLOR-GAIN-state-coordinator-SC-STATE-05-C1
+      type: function_constraint
+      name: 限定缓存和参数保证
+      description: 不验证channel范围或0–255，也不锁外部控制；生产通道来自具名目录0/1/2。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/coordinator.py:143
+        - custom_components/epson_ef/const.py:275
+      source_module: state-coordinator
+      source_function: SC-STATE-05
+  - id: G-REMOTE-ACTIONS
+    type: function
+    name: 执行遥控与画面调整
+    description: 发送键码、按具名按钮分派自动对焦和几何步进；保留工具能力不等于实体曝光；按具名按钮定义调用遥控、自动对焦、变焦或位移语义动作；API错误转HA错误，按钮保持available。
+    module_refs:
+    - pjctl-transport
+    - entity-platforms
+    module_functions:
+    - module: pjctl-transport
+      function_id: PT-107
+    - module: entity-platforms
+      function_id: EP-09
+    merge_rationale: 实体按钮将具名动作交给API分派，遥控/几何语义相同；协议保留方法仍不等于实体曝光。
+    depends_on:
+    - G-PT-101
+    - G-EP-01
+    - G-SC-STATE-06
+    node_context:
+      keywords:
+      - remote_key
+      - geometry
+      - button
+      - remote
+      - zoom
+      - shift
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/api.py:368
+      - custom_components/epson_ef/api.py:410
+      - custom_components/epson_ef/api.py:813
+      - custom_components/epson_ef/button.py:17
+      - custom_components/epson_ef/button.py:47
+      - custom_components/epson_ef/button.py:51
+      - custom_components/epson_ef/const.py:349
+    children:
+    - id: G-REMOTE-ACTIONS-pjctl-transport-PT-107-C1
+      type: function_constraint
+      name: 区分几何步进与重置能力
+      description: 缩放固定±104、位移乘13；重置全部校正仅保留工具方法，当前没有对应实体。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:813
+        - custom_components/epson_ef/api.py:823
+        - custom_components/epson_ef/api.py:833
+      source_module: pjctl-transport
+      source_function: PT-107
+  - id: G-PT-105
+    type: function
+    name: 修改画面与氛围设置
+    description: 集中设置、RGB、计时器及氛围语义编码；共享状态由调用方成功后提交。
+    module_refs:
+    - pjctl-transport
+    module_functions:
+    - module: pjctl-transport
+      function_id: PT-105
+    merge_rationale: 底层语义写入服务多类调用方，与可读设置提交及不可读实体恢复具有不同状态契约。
+    depends_on:
+    - G-PT-101
+    - G-SC-STATE-06
+    node_context:
+      keywords:
+      - picture
+      - ambient
+      - color_gain
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/api.py:403
+      - custom_components/epson_ef/api.py:570
+      - custom_components/epson_ef/api.py:581
+      - custom_components/epson_ef/api.py:641
+      - custom_components/epson_ef/api.py:671
+    children:
+    - id: G-PT-105-pjctl-transport-PT-105-C1
+      type: function_constraint
+      name: 逐入口说明值域保护
+      description: set_setting校验声明选项；部分专用写仅int编码；set_ambient_mode不拒绝11，实体目录限制不可写成全局白名单。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:403
+        - custom_components/epson_ef/api.py:604
+        - custom_components/epson_ef/api.py:641
+      source_module: pjctl-transport
+      source_function: PT-105
+    - id: G-PT-105-pjctl-transport-PT-105-S1
+      type: function_spec
+      name: 避免危险typed变体
+      description: 定时器固定前缀0；测试图案只选AGPATTERN开关；无立即刷新关机、氛围kind255及ESCVP工厂写专用方法，raw仍可旁路。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:613
+        - custom_components/epson_ef/api.py:671
+      source_module: pjctl-transport
+      source_function: PT-105
+  - id: G-EP-03
+    type: function
+    name: 开关投影仪
+    description: 电源锁内新探测，按需盲切换、乐观提交、等待确认与刷新；未确认刷新后报错。
+    module_refs:
+    - entity-platforms
+    module_functions:
+    - module: entity-platforms
+      function_id: EP-03
+    merge_rationale: 保留独立能力；不因共用底层调用或数据而与其他业务功能强行合并。
+    depends_on:
+    - G-EP-02
+    - G-HEALTH
+    - G-REMOTE-ACTIONS
+    - G-SC-STATE-03
+    node_context:
+      keywords:
+      - power
+      - toggle
+      - confirmation
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/media_player.py:159
+      - custom_components/epson_ef/media_player.py:174
+      - custom_components/epson_ef/media_player.py:186
+    children:
+    - id: G-EP-03-entity-platforms-EP-03-C1
+      type: function_constraint
+      name: 限定确认阶段预算
+      description: 45s仅约束wait_for_state内部探测和重试；初始探测、按键、刷新及锁等待在外；已达目标直接返回。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/
+        - custom_components/epson_ef/media_player.py:159
+        - custom_components/epson_ef/api.py:318
+        - custom_components/epson_ef/const.py:74
+      source_module: entity-platforms
+      source_function: EP-03
+  - id: G-EP-04
+    type: function
+    name: 控制音量与媒体播放
+    description: 发送音量步进与媒体键；静音锁内比较本地目标，成功发键后更新本地值。
+    module_refs:
+    - entity-platforms
+    module_functions:
+    - module: entity-platforms
+      function_id: EP-04
+    merge_rationale: 媒体业务包含静音本地恢复与操作锁，不因共用按键注入而并入一般遥控动作。
+    depends_on:
+    - G-EP-01
+    - G-REMOTE-ACTIONS
+    node_context:
+      keywords:
+      - volume
+      - mute
+      - playback
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/media_player.py:197
+      - custom_components/epson_ef/media_player.py:203
+      - custom_components/epson_ef/media_player.py:215
+    children:
+    - id: G-EP-04-entity-platforms-EP-04-C1
+      type: function_constraint
+      name: 仅恢复布尔静音属性
+      description: 历史is_volume_muted仅bool接受；默认False；媒体整体没有显式assumed_state，外部遥控器可使本地值漂移。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/
+        - custom_components/epson_ef/media_player.py:43
+        - custom_components/epson_ef/media_player.py:68
+        - custom_components/epson_ef/media_player.py:203
+      source_module: entity-platforms
+      source_function: EP-04
+  - id: G-EP-05
+    type: function
+    name: 修改可回读设置
+    description: 通用设置、光源和定时器语义写成功后统一commit；select和可读number额外刷新，通用switch不额外await刷新。
+    module_refs:
+    - entity-platforms
+    module_functions:
+    - module: entity-platforms
+      function_id: EP-05
+    merge_rationale: 保留独立能力；不因共用底层调用或数据而与其他业务功能强行合并。
+    depends_on:
+    - G-EP-01
+    - G-EP-02
+    - G-PT-105
+    - G-SC-STATE-03
+    node_context:
+      keywords:
+      - settings
+      - brightness
+      - timer
+      - shared_state
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/switch.py:87
+      - custom_components/epson_ef/select.py:82
+      - custom_components/epson_ef/number.py:106
+      - custom_components/epson_ef/number.py:174
+    children:
+    - id: G-EP-05-entity-platforms-EP-05-C1
+      type: function_constraint
+      name: 仅补缺失可读设置
+      description: 光源/定时器恢复先float转换，再经async_restore_setting仅填缺失；没有finite/范围/步长校验。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/
+        - custom_components/epson_ef/number.py:81
+        - custom_components/epson_ef/number.py:143
+        - custom_components/epson_ef/coordinator.py:118
+      source_module: entity-platforms
+      source_function: EP-05
+  - id: G-EP-08
+    type: function
+    name: 控制氛围灯与测试图案
+    description: 控制氛围开关/模式/亮度及测试图案；成功后更新本地假定值，RestoreEntity保留最后已知状态。
+    module_refs:
+    - entity-platforms
+    module_functions:
+    - module: entity-platforms
+      function_id: EP-08
+    merge_rationale: 保留独立能力；不因共用底层调用或数据而与其他业务功能强行合并。
+    depends_on:
+    - G-EP-01
+    - G-PT-105
+    node_context:
+      keywords:
+      - ambient_light
+      - test_pattern
+      - restore
+      - assumed_state
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/switch.py:126
+      - custom_components/epson_ef/switch.py:172
+      - custom_components/epson_ef/select.py:114
+      - custom_components/epson_ef/select.py:125
+      - custom_components/epson_ef/number.py:322
+      - custom_components/epson_ef/number.py:339
+    children:
+    - id: G-EP-08-entity-platforms-EP-08-P1
+      type: function_point
+      name: 按对象类型恢复历史值
+      description: 开关仅on/off；模式仅当前选项；氛围亮度只float转换，未保证finite及范围。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/
+        - custom_components/epson_ef/switch.py:126
+        - custom_components/epson_ef/switch.py:172
+        - custom_components/epson_ef/select.py:114
+        - custom_components/epson_ef/number.py:322
+      source_module: entity-platforms
+      source_function: EP-08
+- id: GLOBAL-4
+  type: directory
+  name: 设备协议与连接
+  description: 汇总设备协议与连接相关的当前实现能力。
+  children:
+  - id: G-PT-101
+    type: function
+    name: 发送并认证设备命令
+    description: 统一token-count负载、Digest与响应结构/错误分类，不承担HA授权。
+    module_refs:
+    - pjctl-transport
+    module_functions:
+    - module: pjctl-transport
+      function_id: PT-101
+    merge_rationale: 保留独立能力；不因共用底层调用或数据而与其他业务功能强行合并。
+    depends_on:
+    - G-PT-108
+    node_context:
+      keywords:
+      - pjctl
+      - digest
+      - command
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/api.py:173
+      - custom_components/epson_ef/api.py:218
+    children:
+    - id: G-PT-101-pjctl-transport-PT-101-P1
+      type: function_point
+      name: 校验固件响应结构
+      description: HTTP200检查JSON对象、非null response字符串及resultCode转换；转换的TypeError/ValueError包装为EpsonApiError。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:218
+      source_module: pjctl-transport
+      source_function: PT-101
+    - id: G-PT-101-pjctl-transport-PT-101-S1
+      type: function_spec
+      name: 限定请求重试与超时
+      description: 默认每POST尝试10s；首次401仅额外一次；网络失败无通用重试，不是业务动作总预算。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:186
+        - custom_components/epson_ef/api.py:205
+      source_module: pjctl-transport
+      source_function: PT-101
+  - id: G-PT-108
+    type: function
+    name: 管理设备连接生命周期
+    description: 接受注入或惰性自建会话，只关闭自己拥有的session并清引用。
+    module_refs:
+    - pjctl-transport
+    module_functions:
+    - module: pjctl-transport
+      function_id: PT-108
+    merge_rationale: 协议会话所有权与配置项平台/服务生命周期是不同资源边界，保持独立。
+    depends_on: []
+    node_context:
+      keywords:
+      - session
+      - ownership
+      - cleanup
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/api.py:95
+      - custom_components/epson_ef/api.py:113
+      - custom_components/epson_ef/api.py:119
+    children:
+    - id: G-PT-108-pjctl-transport-PT-108-P1
+      type: function_point
+      name: 维护会话关闭所有权
+      description: 注入会话不被close关闭；未提供或已关闭则新建并取得所有权；close不清认证或阻塞标记。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:95
+        - custom_components/epson_ef/api.py:113
+        - custom_components/epson_ef/api.py:119
+      source_module: pjctl-transport
+      source_function: PT-108
+- id: GLOBAL-5
+  type: directory
+  name: 验证与维护
+  description: 汇总验证与维护相关的当前实现能力。
+  children:
+  - id: G-VH-101
+    type: function
+    name: 验证设备协议交互
+    description: 以假响应、独立冻结契约和真实本机 HTTP 验证认证、载荷、错误与设备状态。
+    module_refs:
+    - verification-harness
+    module_functions:
+    - module: verification-harness
+      function_id: VH-101
+    merge_rationale: 保留独立能力；不因共用底层调用或数据而与其他业务功能强行合并。
+    depends_on: []
+    node_context:
+      keywords:
+      - protocol
+      - golden_contract
+      - digest
+      - device_model
+      code_mapping:
+      - tests/
+      - tests/support/
+      - tests/unit/test_protocol_reference.py:56
+    children:
+    - id: G-VH-101-verification-harness-VH-101-01
+      type: function_point
+      name: 回放精确响应分支
+      description: 假会话记录请求并顺序提供响应，直接执行生产协议逻辑。
+      node_context:
+        code_mapping:
+        - tests/unit/test_api.py:39
+        - tests/unit/test_api.py:63
+        - tests/unit/test_api.py:121
+      source_module: verification-harness
+      source_function: VH-101
+    - id: G-VH-101-verification-harness-VH-101-02
+      type: function_point
+      name: 核对独立协议与真实 HTTP
+      description: 参考服务器不导入集成，按冻结 App/设备契约检查 Digest、路径、token、命令和值域。
+      node_context:
+        code_mapping:
+        - tests/support/projector.py:1
+        - tests/support/projector.py:300
+        - tests/unit/test_protocol_reference.py:39
+        - tests/unit/test_protocol_reference.py:65
+      source_module: verification-harness
+      source_function: VH-101
+    - id: G-VH-101-verification-harness-VH-101-03
+      type: function_point
+      name: 回放设备样本与状态场景
+      description: 只读 HB71 样本约束响应；虚拟时钟、延迟与丢ACK模型验证状态分支，不声明认证物理仿真。
+      node_context:
+        code_mapping:
+        - tests/unit/test_protocol_reference.py:22
+        - tests/unit/test_protocol_reference.py:270
+        - tests/fixtures/pjctl_contract.json:24
+        - tests/support/projector.py:29
+      source_module: verification-harness
+      source_function: VH-101
+  - id: G-VH-102
+    type: function
+    name: 验证声明与实体装配
+    description: 核对冻结具名描述、三份翻译、稳定选项、35实体标识及写入失败和恢复行为。
+    module_refs:
+    - verification-harness
+    module_functions:
+    - module: verification-harness
+      function_id: VH-102
+    merge_rationale: 保留独立能力；不因共用底层调用或数据而与其他业务功能强行合并。
+    depends_on: []
+    node_context:
+      keywords:
+      - catalog
+      - assembly
+      - identity
+      - restore
+      code_mapping:
+      - tests/
+      - tests/unit/test_const_contract.py:36
+      - tests/unit/test_state_and_entities.py:349
+      - tests/unit/test_entity_behaviors.py:21
+    children:
+    - id: G-VH-102-verification-harness-VH-102-01
+      type: function_point
+      name: 核对实体动作与失败发布
+      description: HA接口使用替身，生产实体动作通过真实 HTTP 对独立模型核对；失败不发布新状态。
+      node_context:
+        code_mapping:
+        - tests/unit/test_entity_behaviors.py:21
+        - tests/unit/test_entity_behaviors.py:51
+      source_module: verification-harness
+      source_function: VH-102
+  - id: G-VH-103
+    type: function
+    name: 验证故障恢复与设备身份
+    description: 控制取消、并发和迟到读取；以真实 HA 补充配置、身份、服务权限与生命周期契约。
+    module_refs:
+    - verification-harness
+    module_functions:
+    - module: verification-harness
+      function_id: VH-103
+    merge_rationale: 保留独立能力；不因共用底层调用或数据而与其他业务功能强行合并。
+    depends_on: []
+    node_context:
+      keywords:
+      - cancellation
+      - recovery
+      - identity
+      - ha_lifecycle
+      code_mapping:
+      - tests/
+      - tests/system/
+      - tests/unit/test_review_fixes.py:27
+      - tests/system/test_lifecycle.py:31
+    children:
+    - id: G-VH-103-verification-harness-VH-103-01
+      type: function_point
+      name: 控制故障交错与身份分支
+      description: 使用事件和必要替身执行生产代码；身份UT只抽取四个helper，配置流UT使用替身宿主。
+      node_context:
+        code_mapping:
+        - tests/unit/test_review_fixes.py:27
+        - tests/unit/test_review_fixes.py:344
+        - tests/unit/test_review_fixes.py:523
+        - tests/unit/test_coordinator_conditions.py:58
+      source_module: verification-harness
+      source_function: VH-103
+    - id: G-VH-103-verification-harness-VH-103-02
+      type: function_point
+      name: 验收真实 HA 生命周期
+      description: 真实 HA 加载完整集成与模拟投影仪，验证35实体、权限/事件/脱敏、注册表迁移、重载与失败清理；不等于真实硬件验收。
+      node_context:
+        code_mapping:
+        - tests/system/conftest.py:65
+        - tests/system/test_lifecycle.py:31
+        - tests/system/test_lifecycle.py:81
+        - tests/system/test_lifecycle.py:162
+        - tests/system/test_identity.py:14
+      source_module: verification-harness
+      source_function: VH-103
+  - id: G-VH-104
+    type: function
+    name: 执行质量门禁
+    description: 执行完整 lint、离线回归、双 HA ST、9项定向变异及合并覆盖率证据门禁。
+    module_refs:
+    - verification-harness
+    module_functions:
+    - module: verification-harness
+      function_id: VH-104
+    merge_rationale: 保留独立能力；不因共用底层调用或数据而与其他业务功能强行合并。
+    depends_on:
+    - G-VH-101
+    - G-VH-102
+    - G-VH-103
+    node_context:
+      keywords:
+      - ci
+      - mutation
+      - coverage
+      - ha_matrix
+      code_mapping:
+      - .github/workflows/
+      - requirements-dev.txt:1
+      - tools/check_mutations.py:19
+      - .coveragerc:1
+      - pytest.ini:3
+    children:
+    - id: G-VH-104-verification-harness-VH-104-01
+      type: function_point
+      name: 检查源码与离线回归
+      description: Python3.13执行F/E9，目录含生产、UT、ST、tests/support和tools，再执行unittest。
+      node_context:
+        code_mapping:
+        - .github/workflows/tests.yml:15
+        - .github/workflows/tests.yml:18
+      source_module: verification-harness
+      source_function: VH-104
+    - id: G-VH-104-verification-harness-VH-104-02
+      type: function_point
+      name: 隔离双版本 HA 验收
+      description: Python3.12/HA2024.12.0与Python3.14/HA2026.12.2匹配依赖；ST优先加载匹配HA插件，避免httpx别名初始化顺序错误；UT/ST分进程避免伪包污染。
+      node_context:
+        code_mapping:
+        - .github/workflows/tests.yml:31
+        - .github/workflows/tests.yml:47
+        - .github/workflows/tests.yml:51
+        - tests/system/conftest.py:3
+      source_module: verification-harness
+      source_function: VH-104
+    - id: G-VH-104-verification-harness-VH-104-03
+      type: function_point
+      name: 检出定向回归变异
+      description: 9项哨兵在临时副本逐项执行，每项默认60秒；只有行为断言失败才计检出，不是全面变异率。
+      node_context:
+        code_mapping:
+        - tools/check_mutations.py:19
+        - tools/check_mutations.py:77
+        - tools/check_mutations.py:118
+      source_module: verification-harness
+      source_function: VH-104
+    - id: G-VH-104-verification-harness-VH-104-04
+      type: function_point
+      name: 保存并检查覆盖率证据
+      description: UT/ST显式合并并保留原始数据；先JSON后95%语句与分支机会合并总指标门禁，always尝试上传已有文件。
+      node_context:
+        code_mapping:
+        - .github/workflows/tests.yml:48
+        - .github/workflows/tests.yml:56
+        - .github/workflows/tests.yml:60
+        - .coveragerc:1
+      source_module: verification-harness
+      source_function: VH-104
+    - id: G-VH-104-verification-harness-VH-104-C02
+      type: function_constraint
+      name: 隔离默认测试收集
+      description: 默认pytest和pytest tests/仅收集unit；HA专属夹具限制在system，以专属配置显式启用并分进程执行。
+      node_context:
+        code_mapping:
+        - pytest.ini:3
+        - tests/system/pytest.ini:1
+        - tests/system/helpers.py:5
+      source_module: verification-harness
+      source_function: VH-104
+  - id: G-VH-105
+    type: function
+    name: 排查设备状态与显式切换电源
+    description: 诊断默认只读，timeout/unavailable停批；只有显式toggle参数才追加一次盲电源键。
+    module_refs:
+    - verification-harness
+    module_functions:
+    - module: verification-harness
+      function_id: VH-105
+    merge_rationale: 保留独立能力；不因共用底层调用或数据而与其他业务功能强行合并。
+    depends_on: []
+    node_context:
+      keywords:
+      - diagnostic
+      - readonly
+      - explicit_power
+      code_mapping:
+      - tools/
+      - tools/diagnose_state.py:21
+      - tools/diagnose_state.py:43
+      - tools/diagnose_state.py:64
+    children:
+    - id: G-VH-105-verification-harness-VH-105-01
+      type: function_point
+      name: 报告只读诊断与显式副作用
+      description: 输出结构化success/timeout/unavailable等状态，失败退出1；显式--toggle-power可能开机或关机。
+      node_context:
+        code_mapping:
+        - tools/diagnose_state.py:21
+        - tools/diagnose_state.py:49
+        - tools/diagnose_state.py:58
+      source_module: verification-harness
+      source_function: VH-105
+  - id: G-VH-106
+    type: function
+    name: 验证设备控制回环
+    description: 观察初态后进行信息读取、HOME、同值模式写和电源回环，尝试恢复初始电源并输出机器结果。
+    module_refs:
+    - verification-harness
+    module_functions:
+    - module: verification-harness
+      function_id: VH-106
+    merge_rationale: 保留独立能力；不因共用底层调用或数据而与其他业务功能强行合并。
+    depends_on: []
+    node_context:
+      keywords:
+      - round_trip
+      - power
+      - restore
+      - result
+      code_mapping:
+      - tools/
+      - tools/verify_full.py:31
+      - tools/verify_full.py:55
+      - tools/verify_full.py:124
+    children:
+    - id: G-VH-106-verification-harness-VH-106-01
+      type: function_point
+      name: 拒绝未知状态与臆造模式
+      description: 探测错误耗尽仍抛出，不把未知当off；成功观察后才切换并确认，模式未知不写0。
+      node_context:
+        code_mapping:
+        - tools/verify_full.py:31
+        - tools/verify_full.py:44
+        - tools/verify_full.py:83
+      source_module: verification-harness
+      source_function: VH-106
+    - id: G-VH-106-verification-harness-VH-106-02
+      type: function_point
+      name: 尝试恢复并报告失败
+      description: finally尽力恢复初始电源并close，恢复失败进入checks；JSON与0/1退出反映报告，ACK不证明物理效果。
+      node_context:
+        code_mapping:
+        - tools/verify_full.py:79
+        - tools/verify_full.py:108
+        - tools/verify_full.py:124
+      source_module: verification-harness
+      source_function: VH-106
+  - id: G-VH-107
+    type: function
+    name: 查阅设备命令枚举
+    description: 提供71配置/27通知的静态索引参考，不证明命令可用、曝光或运行验证。
+    module_refs:
+    - verification-harness
+    module_functions:
+    - module: verification-harness
+      function_id: VH-107
+    merge_rationale: 保留独立能力；不因共用底层调用或数据而与其他业务功能强行合并。
+    depends_on: []
+    node_context:
+      keywords:
+      - command_index
+      - reference
+      - enum
+      code_mapping:
+      - tools/enum_map.json:2
+      - tools/enum_map.json:104

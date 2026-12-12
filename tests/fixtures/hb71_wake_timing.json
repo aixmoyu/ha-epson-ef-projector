@@ -1,0 +1,28 @@
+{
+  "captured_at": "2026-12-12 Asia/Shanghai",
+  "device": "EPSON HB71",
+  "method": "HTTP NOTIFY_KEYEVENT 26, API probe plus independent ADB dumpsys power; restored original Asleep",
+  "samples": [
+    {
+      "elapsed_s": 0.44,
+      "api_state": "off",
+      "native": "Awake"
+    },
+    {
+      "elapsed_s": 3.8,
+      "api_state": "off",
+      "native": "Awake"
+    },
+    {
+      "elapsed_s": 6.6,
+      "api_state": "off",
+      "native": "Awake"
+    },
+    {
+      "elapsed_s": 17.28,
+      "api_state": "on",
+      "native": "Awake"
+    }
+  ],
+  "notes": "Observed read-ready time, not a guaranteed physical startup duration; last observation includes HTTP polling latency."
+}

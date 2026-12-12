@@ -1,0 +1,251 @@
+# project: "ha-epson-ef-projector"
+# type: "view"
+# description: "六项状态协调业务能力及全局挂钩，细化版本相等、diag-only到期、批取消/停批、关闭等待和恢复校验边界。"
+# source_ref: v0.1.0
+# source_state: committed
+# source_fingerprint: ea229bf8a20d3d9bae3e9b3de5031dfb83a912647a93e2080887083d45134ca3
+# verification_status: generated-unreviewed
+# independent_review: "skipped-by-user"
+- id: SC-STATE
+  type: directory
+  name: 设备状态与声明契约
+  description: 可读快照所有权、后台任务编排、共享RGB及具名能力目录。
+  children:
+  - id: SC-STATE-01
+    type: function
+    name: 刷新设备健康与电源
+    description: 快探测后合并快照，实际电源观察独立于乐观UI；不可达转刷新失败、命令拒绝按off。
+    depends_on: []
+    node_context:
+      keywords:
+      - power
+      - liveness
+      - fast_poll
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/coordinator.py:148
+    global_function_refs:
+    - G-HEALTH
+    children:
+    - id: SC-STATE-01-P1
+      type: function_point
+      name: 区分健康与命令拒绝
+      description: 不可达换代取消诊断并转UpdateFailed；命令拒绝按off，其他协议错误不统一转待机。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/coordinator.py:154
+    - id: SC-STATE-01-C1
+      type: function_constraint
+      name: 保持实际观察与乐观发布分离
+      description: observed_state只由快探测更新，data.state的本地提交不代替实际观察；不将commit当在线恢复。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/coordinator.py:93
+        - custom_components/epson_ef/coordinator.py:166
+  - id: SC-STATE-02
+    type: function
+    name: 补读可选设置与诊断
+    description: 后台执行API去重计划，预算续读、单项超时停批，代际/停止保护及任务集合回收。
+    depends_on:
+    - SC-STATE-01
+    node_context:
+      keywords:
+      - diagnostics
+      - budget
+      - resume
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/coordinator.py:194
+      - custom_components/epson_ef/coordinator.py:210
+    global_function_refs:
+    - G-DIAGNOSTICS
+    children:
+    - id: SC-STATE-02-S1
+      type: function_spec
+      name: 按电源选择计划与触发补读
+      description: 唤醒27条、待机1条；变化/重连立即due，每12快轮及非空settings/diag提交也置due；快轮不await整批。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:473
+        - custom_components/epson_ef/coordinator.py:166
+        - custom_components/epson_ef/coordinator.py:105
+    - id: SC-STATE-02-P1
+      type: function_point
+      name: 在等待前推进续读游标
+      description: cursor先推进、remaining先减再await；8s批、2s每POST尝试、正常单项后0.2s让步。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/coordinator.py:215
+        - custom_components/epson_ef/const.py:380
+    - id: SC-STATE-02-P2
+      type: function_point
+      name: 遇单项超时停止可选批次
+      description: API超时/不可达置slow_read_blocked，执行器停批；成功前台产品探活清标记后由快轮恢复调度。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/api.py:285
+        - custom_components/epson_ef/api.py:509
+        - custom_components/epson_ef/coordinator.py:228
+    - id: SC-STATE-02-C1
+      type: function_constraint
+      name: 区分批取消与固件执行
+      description: 外层批预算取消不等于单项API超时分支，不保证置阻塞标记或撤销cmdlock里的Binder。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/coordinator.py:215
+        - custom_components/epson_ef/const.py:377
+    - id: SC-STATE-02-P3
+      type: function_point
+      name: 拒绝旧代与停止中的发布
+      description: patch发布前检查generation/stopping；finally只让同代更新due、当前任务清指针。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/coordinator.py:230
+        - custom_components/epson_ef/coordinator.py:242
+    - id: SC-STATE-02-P4
+      type: function_point
+      name: 等待所有持有的诊断任务关闭
+      description: 当前指针取消后可先清空，旧任务留在集合到done；shutdown置stopping并取消gather，再父类关闭。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/coordinator.py:184
+        - custom_components/epson_ef/coordinator.py:207
+        - custom_components/epson_ef/coordinator.py:248
+  - id: SC-STATE-03
+    type: function
+    name: 发布成功写入状态
+    description: 同步复制发布、记字段版本和通知监听者，保护读取开始后的本地提交，不改变健康。
+    depends_on: []
+    node_context:
+      keywords:
+      - snapshot
+      - write_commit
+      - listeners
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/coordinator.py:61
+      - custom_components/epson_ef/coordinator.py:86
+    global_function_refs:
+    - G-SC-STATE-03
+    children:
+    - id: SC-STATE-03-S1
+      type: function_spec
+      name: 接受不晚于读取起点的字段版本
+      description: 字段版本<=poll_revision允许读值合并，等于仍可校准；只有更晚本地提交保护不被旧读覆盖。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/coordinator.py:75
+    - id: SC-STATE-03-C1
+      type: function_constraint
+      name: 发布不修改健康与轮询计时
+      description: commit无await，版本/复制/通知连续进行；不调用async_set_updated_data，不标在线；根及两分区不是任意深拷贝。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/coordinator.py:61
+        - custom_components/epson_ef/coordinator.py:93
+    - id: SC-STATE-03-P1
+      type: function_point
+      name: 由分区提交触发诊断到期
+      description: 非空settings或diag均置due，包括diag-only RGB；空分区或root-only不触发该条件。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/coordinator.py:105
+        - custom_components/epson_ef/coordinator.py:146
+  - id: SC-STATE-04
+    type: function
+    name: 恢复缺失设置值
+    description: 仅settings缺失键时接收恢复值并通过统一提交发布，不覆盖存在键。
+    depends_on:
+    - SC-STATE-03
+    node_context:
+      keywords:
+      - restore
+      - settings
+      - missing_value
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/coordinator.py:118
+    global_function_refs:
+    - G-SC-STATE-04
+    children:
+    - id: SC-STATE-04-C1
+      type: function_constraint
+      name: 补缺不等于校验实时性
+      description: 只判断key不存在，存在但无效也不覆盖；不验证有限性/范围/来源，平台数值当前仅float转换。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/coordinator.py:118
+        - custom_components/epson_ef/number.py:81
+        - custom_components/epson_ef/number.py:143
+  - id: SC-STATE-05
+    type: function
+    name: 修改共享色彩增益
+    description: 锁内读取缓存RGB、改一通道、完整写入并diag-only提交；未知三值拒写。
+    depends_on:
+    - SC-STATE-03
+    node_context:
+      keywords:
+      - rgb
+      - read_modify_write
+      - lock
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/coordinator.py:124
+      - custom_components/epson_ef/coordinator.py:135
+    global_function_refs:
+    - G-COLOR-GAIN
+    children:
+    - id: SC-STATE-05-P1
+      type: function_point
+      name: 保护完整三通道更新
+      description: 锁覆盖读取三值、替换单通道、await写整组和提交；0 0 0可解析且合法，无三值拒绝写入。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/coordinator.py:124
+        - custom_components/epson_ef/coordinator.py:135
+    - id: SC-STATE-05-C1
+      type: function_constraint
+      name: 限定缓存和参数保证
+      description: 不验证channel范围或0–255，也不锁外部控制；生产通道来自具名目录0/1/2。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/coordinator.py:143
+        - custom_components/epson_ef/const.py:275
+  - id: SC-STATE-06
+    type: function
+    name: 声明可控设备能力
+    description: 冻结具名描述连接键、命令、选项和动作，保留实测限制与被推翻结论。
+    depends_on: []
+    node_context:
+      keywords:
+      - catalog
+      - semantic_action
+      - firmware
+      code_mapping:
+      - custom_components/epson_ef/
+      - custom_components/epson_ef/const.py:17
+      - custom_components/epson_ef/const.py:54
+    global_function_refs:
+    - G-SC-STATE-06
+    children:
+    - id: SC-STATE-06-S1
+      type: function_spec
+      name: 按具名字段消费声明
+      description: 六类frozen/slots/kw_only描述；五份装配目录共25实体，四个光效项仅一个选择器选项。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/const.py:9
+        - custom_components/epson_ef/const.py:100
+        - custom_components/epson_ef/const.py:241
+        - custom_components/epson_ef/const.py:349
+    - id: SC-STATE-06-C1
+      type: function_constraint
+      name: 保留未确认语义与旁路边界
+      description: 启动模式/色温不猜标签；危险typed变体无专用操作，但raw可旁路且set_ambient_mode不拒绝11，目录不等于全局白名单。
+      node_context:
+        code_mapping:
+        - custom_components/epson_ef/const.py:89
+        - custom_components/epson_ef/const.py:137
+        - custom_components/epson_ef/const.py:228
+        - custom_components/epson_ef/api.py:604
+        - custom_components/epson_ef/services.py:72

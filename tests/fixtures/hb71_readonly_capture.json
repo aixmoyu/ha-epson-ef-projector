@@ -1,0 +1,40 @@
+{
+  "captured_at": "2026-12-12 Asia/Shanghai",
+  "device": "EPSON HB71",
+  "scope": "read-only, no power toggle or settings write; observed product success with engine/settings reads failing",
+  "scenario": {
+    "awake": false
+  },
+  "requests": [
+    {
+      "command": "CONFIG_GET_PRODUCT_NAME",
+      "params": null,
+      "http_status": 200,
+      "body": {
+        "resultCode": 0,
+        "configResultCode": "SUCCESS",
+        "response": "HB71"
+      }
+    },
+    {
+      "command": "CONFIG_GET_LIGHT_TIME",
+      "params": null,
+      "http_status": 200,
+      "body": {
+        "resultCode": 1,
+        "configResultCode": "FAIL",
+        "response": ""
+      }
+    },
+    {
+      "command": "CONFIG_GET_PJ_STANDBY_MODE",
+      "params": null,
+      "http_status": 200,
+      "body": {
+        "resultCode": 1,
+        "configResultCode": "FAIL",
+        "response": ""
+      }
+    }
+  ]
+}

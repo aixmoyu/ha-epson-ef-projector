@@ -1,0 +1,159 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Epson EF Projector",
+        "description": "Controls the projector through its built-in pjctl HTTP API (firmware-provided, no debug options required). Enter the projector's LAN IP address.",
+        "data": {
+          "host": "Projector IP address",
+          "port": "API port",
+          "name": "Name",
+          "poll_interval": "Poll interval (seconds)"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure Epson EF Projector",
+        "description": "Update the connection details after the projector's IP address changes (entity IDs and history are preserved).",
+        "data": {
+          "host": "Projector IP address",
+          "port": "API port"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Connection failed: make sure the projector is powered on and on the same network as Home Assistant, and that the IP address is correct.",
+      "cannot_identify": "The device serial number could not be verified. Try again when the projector is awake.",
+      "wrong_device": "This address belongs to a different projector."
+    },
+    "abort": {
+      "already_configured": "This projector is already configured.",
+      "reconfigure_successful": "Connection details updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Epson EF Projector options",
+        "data": {
+          "poll_interval": "Poll interval (seconds)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "light_hours": {
+        "name": "Light hours"
+      },
+      "distance": {
+        "name": "Distance"
+      }
+    },
+    "number": {
+      "light_output": {
+        "name": "Light output"
+      },
+      "refresh_timer": {
+        "name": "Refresh timer"
+      },
+      "focus_position": {
+        "name": "Focus position"
+      },
+      "color_gain_red": {
+        "name": "Red gain"
+      },
+      "color_gain_green": {
+        "name": "Green gain"
+      },
+      "color_gain_blue": {
+        "name": "Blue gain"
+      },
+      "ambient_brightness": {
+        "name": "Ambient light brightness"
+      }
+    },
+    "select": {
+      "dynamic_contrast": {
+        "name": "Dynamic contrast"
+      },
+      "projection": {
+        "name": "Projection mode"
+      },
+      "picture_preference": {
+        "name": "Picture preference"
+      },
+      "ambient_mode": {
+        "name": "Ambient light mode"
+      }
+    },
+    "binary_sensor": {
+      "connectivity": {
+        "name": "Online"
+      }
+    },
+    "button": {
+      "home": {
+        "name": "Home"
+      },
+      "back": {
+        "name": "Back"
+      },
+      "menu": {
+        "name": "Menu"
+      },
+      "auto_focus": {
+        "name": "Auto focus"
+      },
+      "zoom_in": {
+        "name": "Zoom in"
+      },
+      "zoom_out": {
+        "name": "Zoom out"
+      },
+      "shift_up": {
+        "name": "Shift image up"
+      },
+      "shift_down": {
+        "name": "Shift image down"
+      },
+      "shift_left": {
+        "name": "Shift image left"
+      },
+      "shift_right": {
+        "name": "Shift image right"
+      }
+    },
+    "switch": {
+      "auto_correction": {
+        "name": "Auto correction"
+      },
+      "auto_fit_wall_color": {
+        "name": "Wall color auto fit"
+      },
+      "movement_sensor": {
+        "name": "Movement sensor"
+      },
+      "smart_eye_protection": {
+        "name": "Smart eye protection"
+      },
+      "startup_correction": {
+        "name": "Startup correction"
+      },
+      "vmute": {
+        "name": "Video mute"
+      },
+      "ambient_light": {
+        "name": "Ambient light"
+      },
+      "welcome_light": {
+        "name": "Welcome lighting"
+      },
+      "touch_sensor_light": {
+        "name": "Touch sensor light"
+      },
+      "test_pattern": {
+        "name": "Test pattern"
+      }
+    }
+  }
+}

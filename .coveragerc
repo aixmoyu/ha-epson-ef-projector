@@ -1,0 +1,9 @@
+[run]
+branch = True
+source = custom_components/epson_ef
+relative_files = True
+
+[report]
+precision = 2
+show_missing = True
+fail_under = 95

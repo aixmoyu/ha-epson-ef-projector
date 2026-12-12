@@ -1,0 +1,6 @@
+aiohttp
+voluptuous
+pytest
+ruff
+pyflakes
+coverage

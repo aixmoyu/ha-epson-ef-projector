@@ -1,0 +1,5 @@
+# Python 3.12; exact runtime used to verify the advertised minimum.
+pytest-homeassistant-custom-component==0.13.190
+homeassistant==2024.12.0
+# aiodns 3.2 predates pycares 5; keep its contemporary API/thread semantics.
+pycares==4.4.0
